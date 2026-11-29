@@ -13,6 +13,9 @@
         "backgroundColor": "#16a34a"
       },
       "package": "com.warungkasbon.app"
-    }
+    },
+    "plugins": [
+      "expo-status-bar"
+    ]
   }
 }
