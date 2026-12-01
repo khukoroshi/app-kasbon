@@ -1,18 +1,18 @@
 # Project Progress and Roadmap — Warung Kasbon
 
-> This is the single source of truth for **project progress and roadmap**. Rules for agents live in [`AGENTS.md`](../AGENTS.md). Storage architecture decisions live in [`ADR-001`](adr/ADR-001-local-storage.md). Do not duplicate or contradict those documents here.
+> This is the single source of truth for **project progress and roadmap**. Rules for agents live in [`AGENTS.md`](../AGENTS.md). Product requirements live in [`docs/PRD.md`](PRD.md) (**Draft v0.1**). Current and target architecture live in [`docs/ARCHITECTURE.md`](ARCHITECTURE.md). Storage architecture decisions live in [`ADR-001`](adr/ADR-001-local-storage.md). Do not duplicate or contradict those documents here.
 
 ## 1. Last updated
 
 | Field | Value |
 |---|---|
 | Last updated | 2026-12-01 |
-| Verified against commit | `59c181b` (`docs: record approved local storage architecture`) |
+| Verified against commit | `ca9e556` (`docs: document application architecture`); source code is unchanged since `59c181b` |
 | Current branch | `main` |
-| Verification method | Source-code review, `git log`, and `pnpm exec tsc --noEmit` in both projects |
+| Verification method | Source-code review, `git log`, `git show --stat`, `git diff --check`, and `pnpm exec tsc --noEmit` in both projects |
 | Runtime testing | **None performed for this document.** Statuses below are source-code verified, not device-verified. |
 
-The original read-only audit report is **not stored in this repository**. Findings in this document were re-checked directly against the source at the commit above. Where a claim could not be verified, it is labelled as such.
+The original read-only audit report is **not stored in this repository**. Findings in this document were re-checked directly against the source at the commit above. Where a claim could not be verified, it is labelled as such. Task 5 reconciled this document with the current documentation set and repository state.
 
 ## 2. Project overview
 
@@ -60,7 +60,7 @@ Warung Kasbon is a bookkeeping application for a small family warung (shop). Its
 |---|---|---|
 | Mobile application | **Partially implemented** | Expo SDK 58 / React Native 0.88.1 app with three screens defined. All data is in memory, so it is not yet a usable bookkeeping tool. |
 | Screens and navigation | **Implemented (source-verified)** | `mobile/App.tsx` switches between `DASHBOARD`, `QUICK_DEBT`, and `PAYMENT` via `useState`. No navigation library; no hardware-back handling; not run on a device in this task. |
-| Customer management | **Partially implemented** | Add, list, and search work in memory (`addCustomer`, `getCustomers`). No edit, rename, deactivate, or delete. `credit_limit` exists but is never enforced and is always `0` from the UI. |
+| Customer management | **Partially implemented** | Add, list, and search work in memory (`addCustomer`, `getCustomers`). No edit, rename, deactivate, or delete. `credit_limit` exists but is never enforced and defaults to `0` from the UI; seed data uses sample values. |
 | Kasbon / debt recording | **Partially implemented** | `QuickDebtScreen` records `DEBT` transactions with notes and quick-item chips. Data is lost on reload. No credit-limit check, no upper bound, no date control. |
 | Payment recording | **Partially implemented** | `PaymentScreen` records `PAYMENT` with CASH/TRANSFER/QRIS. **Overpayment is silently clamped, not rejected** (`Math.max(0, balance - amount)`). |
 | Balance calculations | **Partially implemented** | Balance is a mutable `current_balance` field mutated on each write, **not derived from a ledger** on the device. Backend recomputes from transactions, which discards balances that have no matching transaction (see §6). |
@@ -73,8 +73,8 @@ Warung Kasbon is a bookkeeping application for a small family warung (shop). Its
 | Security / authentication | **Not implemented** | No auth on any endpoint. `app.use(cors())` allows all origins. `app.listen(PORT)` binds to all interfaces by default. Dashboard and pull expose all customer data. |
 | Web support | **Needs verification** | `react-dom` and `react-native-web` are installed, but there is no custom Metro config and no Web SQLite setup. Never verified in this project. |
 | Testing | **Not implemented** | No `test`, `lint`, or `format` scripts in either project. No test framework installed. |
-| Documentation | **Partially implemented** | `README.md`, `AGENTS.md`, `docs/adr/ADR-001-local-storage.md`, and this file. No PRD, architecture, API, database, or AI-workflow docs yet. |
-| Type checking | **Needs attention** | Backend `tsc --noEmit` **passes**. Mobile `tsc --noEmit` **fails** on `StatusBar backgroundColor` in `App.tsx`. |
+| Documentation | **Partially implemented** | Governance and design docs exist: `AGENTS.md`, `docs/PROGRESS.md`, `docs/PRD.md` (Draft v0.1), `docs/ARCHITECTURE.md`, and `docs/adr/ADR-001-local-storage.md`. `docs/API.md`, `docs/DATABASE.md`, and `docs/AI-WORKFLOW.md` do not exist yet. |
+| Type checking | **Needs attention** | Re-run 2026-12-01 at `ca9e556`: backend `tsc --noEmit` **passes**; mobile `tsc --noEmit` **fails** on `StatusBar backgroundColor` in `App.tsx:83`. |
 | Backup / export | **Not implemented** | No export, no restore, no verification. Sync is not a backup. |
 | Inventory, expenses, reporting | **Not implemented** | Future scope only. Not approved. |
 
@@ -84,7 +84,8 @@ Warung Kasbon is a bookkeeping application for a small family warung (shop). Its
 - `backend/data/warung_cloud.db` is **tracked by Git**. Its contents were not inspected during this task.
 - Mobile dependencies include `@react-native-community/netinfo`, but **no source file uses it**.
 - No `android/` or `ios/` directories exist; this is an Expo managed workflow.
-- No `docs/` files other than ADR-001 and this document.
+- `docs/` currently contains `PROGRESS.md`, `PRD.md` (Draft v0.1), `ARCHITECTURE.md`, and `adr/ADR-001-local-storage.md` (Accepted). `docs/API.md`, `docs/DATABASE.md`, and `docs/AI-WORKFLOW.md` do not exist.
+- Source code is unchanged since `59c181b`; commits `64aa1e5`, `49c16ea`, and `ca9e556` are documentation-only.
 
 ## 4. Completed milestones
 
@@ -94,7 +95,10 @@ All completion claims below were checked with `git show --stat`.
 |---|---|---|---|---|
 | Task 0 | Project-level `AGENTS.md` | `18afcef` | `docs: add project instructions for AI agents` | 1 file changed, 297 insertions |
 | Task 1 | `docs/adr/ADR-001-local-storage.md` | `59c181b` | `docs: record approved local storage architecture` | 1 file changed, 229 insertions |
-| Task 2 | `docs/PROGRESS.md` (this document) | Recorded in Git history | `docs: add project progress and roadmap` | See Git log; the hash cannot be embedded in the file it describes |
+| Task 2 | `docs/PROGRESS.md` and initial roadmap | `64aa1e5` | `docs: add project progress and roadmap` | 1 file changed, 331 insertions |
+| Task 3 | `docs/PRD.md` (Draft v0.1) | `49c16ea` | `docs: define Warung Kasbon product requirements` | 1 file changed, 622 insertions |
+| Task 4 | `docs/ARCHITECTURE.md` | `ca9e556` | `docs: document application architecture` | 1 file changed, 1124 insertions |
+| Task 5 | Documentation consistency and project-state reconciliation | This commit | `docs: reconcile project documentation status` | 2 files changed (`AGENTS.md`, `docs/PROGRESS.md`); verified before commit |
 
 ### Pre-governance history (for context only)
 
@@ -104,7 +108,7 @@ The repository has earlier commits, including the initial application (`e63ca31 
 
 **Phase 0 — Project governance and documentation foundation.**
 
-`AGENTS.md`, ADR-001, and this progress document are in place. The remaining Phase 0 work is the PRD, architecture documentation, and AI-workflow documentation.
+`AGENTS.md`, ADR-001, `PROGRESS.md`, `PRD.md` (Draft v0.1), and `ARCHITECTURE.md` are in place. Task 5 reconciled their status and references. The remaining Phase 0 work is AI-workflow documentation and optional API/database documentation.
 
 Phase 0 is **not** the critical path for real use. The critical path is storage feasibility (Phase 1) and reliable persistence (Phase 2).
 
@@ -138,7 +142,12 @@ Ordered by risk to real bookkeeping. "P0" means it blocks real use.
 | 10 | **No authentication or authorization; open CORS; wide bind** | `app.use(cors())`, no auth middleware, `app.listen(PORT)`. | Anyone who can reach the server can read all customers and write data. Must not be exposed beyond a trusted local environment. |
 | 11 | **Sync reports false success** | `runSync()` returns `success: true` even when push or pull responses are non-OK; only a thrown network error returns false. | The UI can claim "Sinkronisasi berhasil!" when nothing synced. Users may believe data is backed up when it is not. |
 | 12 | **Hardcoded emulator server URL** | `serverUrl = 'http://10.0.2.2:5000'`, no configuration. | Works only on a specific Android emulator setup; real devices cannot reach it. |
-| 13 | **Unsafe sync conflict and pull behavior** | Pull is always full (client never sends `since`); last-write-wins by timestamp string; no acknowledgements. | Conflicts can silently overwrite data; large datasets re-download on every sync. |
+| 13 | **Unsafe sync conflict and pull behavior** | Pull is always full (client never sends `since`); last-write-wins by `updated_at` (parsed as `Date` on mobile, compared as text on the server); no acknowledgements. | Conflicts can silently overwrite data; large datasets re-download on every sync. |
+
+Additional source-verified sync defects (also documented in `docs/ARCHITECTURE.md` §J.2):
+
+- The dashboard sync badge counts only customers with `PENDING` status, not pending transactions.
+- `handlePush()` returns every pushed ID as synced even when the `WHERE excluded.updated_at >= ...` clause skips the write.
 
 ### P2 — Data handling, documentation, and tooling
 
@@ -146,7 +155,7 @@ Ordered by risk to real bookkeeping. "P0" means it blocks real use.
 |---|---|---|---|
 | 14 | **Database file tracked by Git** | `git ls-files` includes `backend/data/warung_cloud.db`. | Real customer data could be committed and pushed. Origin and sensitivity are unknown; do not inspect or rewrite without owner approval. |
 | 15 | **README overstates implementation** | Claims automatic sync and a SQLite local client that do not exist, and implies durable offline-first behavior. | Misleads contributors and the owner; contradicts `AGENTS.md` accuracy rules. Treat README as aspirational. |
-| 16 | **Mobile type-check fails** | `StatusBar` does not accept `backgroundColor` under the current React Native types. Backend passes. | Static verification is currently red for mobile; CI-style checks would fail. |
+| 16 | **Mobile type-check fails** | `StatusBar` does not accept `backgroundColor` under the current React Native types. Re-run 2026-12-01 at `ca9e556`: mobile fails at `App.tsx:83`; backend passes. | Static verification is currently red for mobile; CI-style checks would fail. |
 | 17 | **No tests, lint, or formatting** | No scripts or config in either `package.json`. | Regressions in financial logic are likely and undetected. Adding tooling requires a separate approved task. |
 
 ## 7. Technical debt
@@ -156,8 +165,9 @@ Ordered by risk to real bookkeeping. "P0" means it blocks real use.
 - **IDs from `Math.random()`**: `generateUUID()` is not cryptographically strong. Collision risk is low but IDs are primary keys.
 - **UTC date handling**: `transaction_date` is derived from `toISOString()`, so entries made in the early morning (roughly 00:00–07:00 in WIB/UTC+7) can land on the previous calendar day. Noted as an open item in ADR-001.
 - **Unused dependency**: `@react-native-community/netinfo` is installed but unused.
-- **Unused field**: `credit_limit` is never enforced and is always `0` from the UI.
-- **No mobile server configuration**: the sync URL is hardcoded; only the backend port is configurable (via `.env`).
+- **Unused field**: `credit_limit` is never enforced and defaults to `0` from the UI; seed data uses sample values.
+- **No mobile server configuration UI**: the sync URL is hardcoded by default (`http://10.0.2.2:5000`); `setServerUrl()` exists but is not called by the UI. Only the backend port is configurable (via `.env`).
+- **Timestamp comparison differs by side**: mobile parses `updated_at` with `new Date()`; the backend compares ISO strings in SQL. Equal timestamps resolve differently (remote wins on mobile; `>=` on the server).
 - **Full-list client-side search**; no pagination; all customers load into memory.
 - **Debug logging** is left in production paths (`console.log` in `init()`, `console.error` on failures). Nothing sensitive is logged today, but there is no policy preventing financial details from being added later.
 - **No migration infrastructure** on the backend: `CREATE TABLE IF NOT EXISTS` only, no `user_version`, no versioned migrations.
@@ -168,13 +178,16 @@ Ordered by risk to real bookkeeping. "P0" means it blocks real use.
 
 Checkboxes record **verified** progress. Do not tick an item because code was written; tick it only after the acceptance evidence exists.
 
+Roadmap categories: **documentation/governance**, **approved architecture decisions**, **implementation work**, **future features**, and **blockers/open questions**. Approved direction is not implementation. Open product questions are tracked in `docs/PRD.md` §14.3; open architecture questions are tracked in `docs/ARCHITECTURE.md` §P.
+
 ### Phase 0 — Project governance and documentation foundation
 
 - [x] Create `AGENTS.md` — commit `18afcef`
 - [x] Record approved local-storage architecture in ADR-001 — commit `59c181b`
-- [x] Create project progress and roadmap document — this file
-- [ ] Create PRD (`docs/PRD.md`)
-- [ ] Create architecture documentation (`docs/ARCHITECTURE.md`)
+- [x] Create project progress and roadmap document — commit `64aa1e5`
+- [x] Create PRD (`docs/PRD.md`) — commit `49c16ea`; still **Draft v0.1**
+- [x] Create architecture documentation (`docs/ARCHITECTURE.md`) — commit `ca9e556`
+- [x] Reconcile documentation status — this commit
 - [ ] Create AI workflow documentation (`docs/AI-WORKFLOW.md`)
 - [ ] Establish remaining documentation structure (API, database as needed)
 
@@ -246,7 +259,7 @@ Only after core features are reliable and persistent. Possible areas: broader in
 
 ## 9. Approved decisions and references
 
-Approved architecture is recorded in `AGENTS.md` §5 and ADR-001. This document does not change them.
+Approved architecture is recorded in `AGENTS.md` §5 and ADR-001. Current and target architecture is described in `docs/ARCHITECTURE.md`; product requirements are in `docs/PRD.md` (Draft v0.1). This document does not change them.
 
 | Area | Approved decision |
 |---|---|
@@ -267,6 +280,8 @@ Approved architecture is recorded in `AGENTS.md` §5 and ADR-001. This document 
 References:
 
 - [`AGENTS.md`](../AGENTS.md) — operating rules, scope, Git workflow, verification policy.
+- [`docs/PRD.md`](PRD.md) — product requirements (**Draft v0.1**); proposed and open items are not approved.
+- [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) — current/target architecture, risks, and open architecture questions.
 - [`docs/adr/ADR-001-local-storage.md`](adr/ADR-001-local-storage.md) — storage decision, alternatives, risks, sync preconditions.
 - [`README.md`](../README.md) — project overview; currently partly aspirational.
 
@@ -276,6 +291,7 @@ References:
 |---|---|---|
 | Blocker | Real customer data cannot be entered safely: no persistence, no backup. | Complete Phases 2–3 and a tested backup/restore before real use. |
 | Blocker | Web SQLite is unverified and may need extra configuration or a fallback. | Run a feasibility spike and document results before relying on Web. |
+| Blocker (feature decisions) | Product rules such as duplicate names, zero-balance customers, transaction correction, credit limit, and backup scope remain open. | Resolve PRD Q-01–Q-16 before implementing affected rules; do not guess. |
 | Risk | Demo data is mistaken for real shop data. | Remove auto-seeding; make demo data opt-in, marked, and removable. |
 | Risk | Data loss from uninstall, device loss, or cleared browser storage. | Build and test export/restore; do not treat sync as backup. |
 | Risk | Sync is enabled prematurely and creates false confidence. | Keep it gated; enforce ADR-001 preconditions through review. |
@@ -284,6 +300,7 @@ References:
 | Risk | Tracked database file leaks or corrupts data. | Decide its fate with the owner; never rewrite it unilaterally. |
 | Risk | Adding test/tooling dependencies expands scope. | Propose tooling as a separate approved task. |
 | Risk | iOS and native builds remain unverified. | Keep iOS explicitly out of scope until approved. |
+| Risk | Documentation drifts from implementation or contradicts itself. | Keep `AGENTS.md`, `PROGRESS.md`, `PRD.md`, `ARCHITECTURE.md`, and ADRs consistent; reconcile after each task. |
 
 ## 11. Next recommended task
 
@@ -306,7 +323,7 @@ Notes and constraints:
 - Do not point the spike at real customer data.
 - If Web cannot support the approved approach, stop and bring the fallback options back to the owner rather than silently choosing one.
 
-**If the owner prefers documentation-first:** the alternative next task is Phase 0's PRD (`docs/PRD.md`), which is low-risk and can run in parallel with the spike. It does not unblock real use on its own.
+**If the owner prefers documentation-first:** the remaining Phase 0 items (`docs/AI-WORKFLOW.md` and optional API/database documentation) are low-risk and can run in parallel with the spike. They do not unblock real use on their own.
 
 ## 12. Progress update rules
 

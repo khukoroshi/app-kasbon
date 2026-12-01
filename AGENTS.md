@@ -27,6 +27,11 @@ This repository contains **two independent projects**. There is no root `package
 ├── README.md                  # Project overview; partly aspirational, verify against code
 ├── .gitignore
 ├── .npmrc
+├── docs/                      # Project documentation (see §4)
+│   ├── PROGRESS.md            # Status, roadmap, known issues
+│   ├── PRD.md                 # Product requirements (Draft v0.1)
+│   ├── ARCHITECTURE.md        # Current and target architecture
+│   └── adr/ADR-001-local-storage.md
 ├── backend/                   # Node.js + TypeScript REST API
 │   ├── src/
 │   │   ├── server.ts          # Express entry point and routes
@@ -54,7 +59,7 @@ This repository contains **two independent projects**. There is no root `package
     └── tsconfig.json
 ```
 
-There is no `docs/` directory yet. There are no native `android/` or `ios/` directories; this is an Expo managed-workflow project.
+The `docs/` directory exists and is the home for project documentation. There are no native `android/` or `ios/` directories; this is an Expo managed-workflow project.
 
 ## 3. Technology Stack
 
@@ -79,11 +84,11 @@ There is no `docs/` directory yet. There are no native `android/` or `ios/` dire
 | Topic | Current status |
 |---|---|
 | Local persistence | **Not implemented.** `mobile/src/database/sqlite.ts` uses in-memory `Map` objects. Data is lost on app reload/process kill and Web refresh. |
-| `expo-sqlite` | **Not installed.** It is the approved candidate, not an implemented dependency. |
+| `expo-sqlite` | **Not installed.** It is the approved local persistence technology, not an implemented dependency. |
 | Demo data | Currently seeded automatically when the in-memory store is empty. Approved direction is opt-in only. |
 | Sync | Prototype/manual client exists but is unsafe and unverified. Approved direction is to keep sync disabled/gated. |
 | Authentication | None in the backend. |
-| Type checking | Run it per project. At audit time the mobile project had a known `StatusBar` type error; verify current status instead of assuming it passes. |
+| Type checking | Run it per project. Verified 2026-12-01 at `ca9e556`: backend passes; mobile fails at `App.tsx:83` (`StatusBar` rejects `backgroundColor`). Re-check before relying on it. |
 
 ### Supported platforms
 
@@ -93,26 +98,35 @@ There is no `docs/` directory yet. There are no native `android/` or `ios/` dire
 
 ## 4. Project Documentation
 
-No `docs/` directory exists yet. `README.md` exists, but parts of it describe intended behavior (for example, automatic sync and a SQLite client) that the code does not yet implement. Treat the README as aspirational until verified.
+Project documentation lives in `docs/`. Read the documents relevant to the task before changing code.
 
-When documentation is created, place it under `docs/`. Expected documents, as appropriate:
+### Existing documents
 
-- `docs/PRD.md` — product requirements and scope.
-- `docs/PRODUCT.md` or `docs/DESIGN.md` — product/design decisions.
-- `docs/ARCHITECTURE.md` — system and application architecture.
+| Document | Role |
+|---|---|
+| [`docs/PROGRESS.md`](docs/PROGRESS.md) | Single source of truth for current status, completed tasks, known issues, blockers, and roadmap. Read it before planning work. |
+| [`docs/PRD.md`](docs/PRD.md) | Product requirements, MVP scope, business rules, and open questions. **Status: Draft v0.1** until the owner approves it; proposed and open items are not final. |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Current and target architecture, data flows, security, testing, constraints, and open architecture questions. It separates Current/Approved/Target/Proposed/Open. |
+| [`docs/adr/ADR-001-local-storage.md`](docs/adr/ADR-001-local-storage.md) | **Accepted** architecture decision for local storage, ledger, integer money, demo data, and sync gating. An ADR records a decision, not proof of implementation. |
+
+`README.md` exists, but parts of it describe intended behavior (for example, automatic sync and a SQLite client) that the code does not implement. Treat the README as aspirational until verified.
+
+### Planned or optional documents
+
+Do not claim these exist until they are created:
+
 - `docs/API.md` — backend endpoints and contracts.
 - `docs/DATABASE.md` — schema, relationships, migrations, and data rules.
-- `docs/PROGRESS.md` — completed work, current state, and roadmap.
 - `docs/AI-WORKFLOW.md` — how agents and the owner collaborate.
-- `docs/adr/` — Architecture Decision Records.
+- `docs/PRODUCT.md` or `docs/DESIGN.md` — product/design decisions, if needed.
 
-Do not pretend these files exist. Consult them when they do. Do not duplicate their detailed content inside this file. Do not create unrelated documentation during a scoped task.
+Do not duplicate detailed content across documents. Update the document that owns the topic. Do not create unrelated documentation during a scoped task.
 
 ## 5. Approved Architecture Decisions
 
 These are **approved direction**, not proof of implementation. Verify the code before saying a decision is already implemented.
 
-- **Local persistence:** `expo-sqlite` is the approved candidate/local persistence technology. It is not installed or implemented yet.
+- **Local persistence:** `expo-sqlite` is the approved local persistence technology. It is not installed or implemented yet.
 - **Primary platform:** Android is the primary operational platform.
 - **Supporting platform:** Web supports development, demos, and portfolio use.
 - **Behavior:** Offline-first is the intended application behavior.
@@ -146,7 +160,7 @@ These are **approved direction**, not proof of implementation. Verify the code b
 
 For every approved task:
 
-1. Read this file, the task, and the relevant source files.
+1. Read this file, the task, the relevant documents in §4, and the relevant source files.
 2. Check `git status` before making changes.
 3. Identify assumptions, dependencies, risks, and the exact scope.
 4. Explain the proposed plan when the task is complex or risky.
@@ -273,6 +287,9 @@ While working:
 ## 14. Documentation Maintenance
 
 - Update documentation when a task changes architecture, behavior, commands, configuration, API contracts, schema, or project progress.
+- Keep `docs/PROGRESS.md` current when tasks, status, risks, blockers, or roadmap change.
+- Keep `docs/PRD.md` in **Draft** until the owner explicitly approves it; do not present proposed or open items as approved.
+- Record architecture changes in `docs/ARCHITECTURE.md`. Approved decisions belong in an ADR; do not silently change ADR-001.
 - Keep documentation accurate to the implementation.
 - Distinguish implemented features from planned features.
 - Avoid creating duplicate or conflicting documentation.
