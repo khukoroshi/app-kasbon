@@ -80,7 +80,7 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor="#f1f5f9" />
+      <StatusBar barStyle="dark-content" />
 
       {activeScreen === 'DASHBOARD' && (
         <DashboardScreen
