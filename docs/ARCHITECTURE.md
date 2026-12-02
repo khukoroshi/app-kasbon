@@ -8,8 +8,8 @@
 | Nama dokumen | Arsitektur Aplikasi (ARCHITECTURE) |
 | Status dokumen | **Draft / living document** — mendokumentasikan kondisi saat ini dan arah target; target belum diimplementasikan |
 | Versi | 1.0 |
-| Tanggal | 2026-12-01 |
-| Commit referensi | `49c16ea` (`docs: define Warung Kasbon product requirements`) |
+| Tanggal | 2026-12-02 |
+| Commit referensi | `602b31b` (`fix(mobile): resolve StatusBar type error`) |
 | Bahasa | Indonesia (istilah teknis dalam English) |
 | Cakupan | `mobile/` dan `backend/` |
 
@@ -18,6 +18,7 @@
 - [`AGENTS.md`](../AGENTS.md) — aturan pengembangan, batasan, dan workflow agent.
 - [`docs/adr/ADR-001-local-storage.md`](adr/ADR-001-local-storage.md) — keputusan arsitektur penyimpanan yang **disetujui**.
 - [`docs/PROGRESS.md`](PROGRESS.md) — status implementasi dan roadmap.
+- [`docs/SQLITE-FEASIBILITY.md`](SQLITE-FEASIBILITY.md) — analisis kelayakan dan rencana `expo-sqlite`; **perencanaan, bukan implementasi**.
 - [`docs/PRD.md`](PRD.md) — **masih berstatus Draft v0.1**; requirement di dalamnya belum final.
 - Source code `mobile/` dan `backend/` — diverifikasi langsung, bukan dari nama file.
 
@@ -296,7 +297,7 @@ Tipe backend tidak identik: backend tidak memiliki `sync_status`, dan `credit_li
 | `react-native-web` | `~0.21.4` | Untuk Web; belum diverifikasi. |
 | `@expo/metro-runtime` | `~58.0.17` | Runtime Web. |
 | `@react-native-community/netinfo` | `^12.0.1` | **Tidak dipakai** di source. |
-| `expo-status-bar` | `~58.0.5` | Terdaftar sebagai plugin; App memakai `StatusBar` dari `react-native`. |
+| `expo-status-bar` | `~58.0.5` | Terdaftar sebagai plugin; App memakai `StatusBar` dari `react-native`. Prop `backgroundColor` tidak didukung pada React Native 0.88.1 dan sudah dihapus di `602b31b`. |
 | `typescript` (dev) | `^6.0.3` | `strict: true`. |
 
 Tidak ada state management library, navigation library, UI kit, ORM, atau `expo-sqlite`.
@@ -1018,12 +1019,14 @@ Prinsip reliability yang harus dijaga: **tidak ada kegagalan senyap** dan **tida
 | CI | Tidak ada konfigurasi CI. |
 | Type checking | Dijalankan manual dengan `pnpm exec tsc --noEmit`. |
 
-Hasil type check pada commit referensi (dijalankan 2026-12-01):
+Hasil type check pada commit referensi (dijalankan 2026-12-02 pada `602b31b`):
 
 | Project | Hasil |
 |---|---|
 | `backend` | **Lulus** (exit 0). |
-| `mobile` | **Gagal** (exit 2) pada `App.tsx:83` — `StatusBar` tidak menerima `backgroundColor`. |
+| `mobile` | **Lulus** (exit 0). |
+
+Sebelumnya mobile gagal (exit 2) di `App.tsx:83` karena `StatusBar` menerima prop `backgroundColor` yang tidak ada pada tipe React Native 0.88.1. Task 7 (`602b31b`) menghapus prop tersebut tanpa mengubah konfigurasi TypeScript. Type-check sekarang hijau, tetapi runtime UI tetap **belum diuji di perangkat**.
 
 Tidak ada automated test yang dijalankan karena tidak ada test yang tersedia.
 

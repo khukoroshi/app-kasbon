@@ -6,13 +6,13 @@
 
 | Field | Value |
 |---|---|
-| Last updated | 2026-12-01 |
-| Verified against commit | `ca9e556` (`docs: document application architecture`); source code is unchanged since `59c181b` |
+| Last updated | 2026-12-02 |
+| Verified against commit | `602b31b` (`fix(mobile): resolve StatusBar type error`); mobile and backend type-check pass at this commit |
 | Current branch | `main` |
 | Verification method | Source-code review, `git log`, `git show --stat`, `git diff --check`, and `pnpm exec tsc --noEmit` in both projects |
-| Runtime testing | **None performed for this document.** Statuses below are source-code verified, not device-verified. |
+| Runtime testing | **None performed for this document.** Statuses below are source-code and type-check verified, not device-verified. |
 
-The original read-only audit report is **not stored in this repository**. Findings in this document were re-checked directly against the source at the commit above. Where a claim could not be verified, it is labelled as such. Task 5 reconciled this document with the current documentation set and repository state.
+The original read-only audit report is **not stored in this repository**. Findings in this document were re-checked directly against the source at the commit above. Where a claim could not be verified, it is labelled as such. Task 5 reconciled this document with the current documentation set and repository state; Task 8 re-reconciled it after the Task 7 type-check fix.
 
 ## 2. Project overview
 
@@ -73,8 +73,8 @@ Warung Kasbon is a bookkeeping application for a small family warung (shop). Its
 | Security / authentication | **Not implemented** | No auth on any endpoint. `app.use(cors())` allows all origins. `app.listen(PORT)` binds to all interfaces by default. Dashboard and pull expose all customer data. |
 | Web support | **Needs verification** | `react-dom` and `react-native-web` are installed, but there is no custom Metro config and no Web SQLite setup. Never verified in this project. |
 | Testing | **Not implemented** | No `test`, `lint`, or `format` scripts in either project. No test framework installed. |
-| Documentation | **Partially implemented** | Governance and design docs exist: `AGENTS.md`, `docs/PROGRESS.md`, `docs/PRD.md` (Draft v0.1), `docs/ARCHITECTURE.md`, and `docs/adr/ADR-001-local-storage.md`. `docs/API.md`, `docs/DATABASE.md`, and `docs/AI-WORKFLOW.md` do not exist yet. |
-| Type checking | **Needs attention** | Re-run 2026-12-01 at `ca9e556`: backend `tsc --noEmit` **passes**; mobile `tsc --noEmit` **fails** on `StatusBar backgroundColor` in `App.tsx:83`. |
+| Documentation | **Partially implemented** | Governance and design docs exist: `AGENTS.md`, `docs/PROGRESS.md`, `docs/PRD.md` (Draft v0.1), `docs/ARCHITECTURE.md`, `docs/SQLITE-FEASIBILITY.md` (planning only), and `docs/adr/ADR-001-local-storage.md`. `docs/API.md`, `docs/DATABASE.md`, and `docs/AI-WORKFLOW.md` do not exist yet. |
+| Type checking | **Implemented (passing)** | Re-run 2026-12-02 at `602b31b`: backend `tsc --noEmit` **passes** and mobile `tsc --noEmit` **passes** (exit 0). Task 7 removed the unsupported `backgroundColor` prop from `StatusBar`; runtime UI was still not device-tested. |
 | Backup / export | **Not implemented** | No export, no restore, no verification. Sync is not a backup. |
 | Inventory, expenses, reporting | **Not implemented** | Future scope only. Not approved. |
 
@@ -84,8 +84,8 @@ Warung Kasbon is a bookkeeping application for a small family warung (shop). Its
 - `backend/data/warung_cloud.db` is **tracked by Git**. Its contents were not inspected during this task.
 - Mobile dependencies include `@react-native-community/netinfo`, but **no source file uses it**.
 - No `android/` or `ios/` directories exist; this is an Expo managed workflow.
-- `docs/` currently contains `PROGRESS.md`, `PRD.md` (Draft v0.1), `ARCHITECTURE.md`, and `adr/ADR-001-local-storage.md` (Accepted). `docs/API.md`, `docs/DATABASE.md`, and `docs/AI-WORKFLOW.md` do not exist.
-- Source code is unchanged since `59c181b`; commits `64aa1e5`, `49c16ea`, and `ca9e556` are documentation-only.
+- `docs/` currently contains `PROGRESS.md`, `PRD.md` (Draft v0.1), `ARCHITECTURE.md`, `SQLITE-FEASIBILITY.md` (planning only), and `adr/ADR-001-local-storage.md` (Accepted). `docs/API.md`, `docs/DATABASE.md`, and `docs/AI-WORKFLOW.md` do not exist.
+- Source code was last changed by `602b31b` (Task 7: a one-line `mobile/App.tsx` change). Commits `64aa1e5`, `49c16ea`, `ca9e556`, `d2dd62e`, and `36b4e67` are documentation-only.
 
 ## 4. Completed milestones
 
@@ -98,7 +98,10 @@ All completion claims below were checked with `git show --stat`.
 | Task 2 | `docs/PROGRESS.md` and initial roadmap | `64aa1e5` | `docs: add project progress and roadmap` | 1 file changed, 331 insertions |
 | Task 3 | `docs/PRD.md` (Draft v0.1) | `49c16ea` | `docs: define Warung Kasbon product requirements` | 1 file changed, 622 insertions |
 | Task 4 | `docs/ARCHITECTURE.md` | `ca9e556` | `docs: document application architecture` | 1 file changed, 1124 insertions |
-| Task 5 | Documentation consistency and project-state reconciliation | This commit | `docs: reconcile project documentation status` | 2 files changed (`AGENTS.md`, `docs/PROGRESS.md`); verified before commit |
+| Task 5 | Documentation consistency and project-state reconciliation | `d2dd62e` | `docs: reconcile project documentation status` | 2 files changed (`AGENTS.md`, `docs/PROGRESS.md`); verified before commit |
+| Task 6 | `docs/SQLITE-FEASIBILITY.md` feasibility analysis and implementation plan | `36b4e67` | `docs: add SQLite feasibility and implementation plan` | 1 file changed, 1,388 insertions |
+| Task 7 | Mobile `StatusBar` TypeScript error fix | `602b31b` | `fix(mobile): resolve StatusBar type error` | 1 file changed, 1 insertion, 1 deletion; mobile and backend type-check pass |
+| Task 8 | Documentation reconciliation after Task 7 | This commit | `docs: reconcile documentation after Task 7` | 3 files changed (`docs/PROGRESS.md`, `docs/ARCHITECTURE.md`, `docs/SQLITE-FEASIBILITY.md`); verified before commit |
 
 ### Pre-governance history (for context only)
 
@@ -108,7 +111,7 @@ The repository has earlier commits, including the initial application (`e63ca31 
 
 **Phase 0 — Project governance and documentation foundation.**
 
-`AGENTS.md`, ADR-001, `PROGRESS.md`, `PRD.md` (Draft v0.1), and `ARCHITECTURE.md` are in place. Task 5 reconciled their status and references. The remaining Phase 0 work is AI-workflow documentation and optional API/database documentation.
+`AGENTS.md`, ADR-001, `PROGRESS.md`, `PRD.md` (Draft v0.1), `ARCHITECTURE.md`, and the SQLite feasibility plan are in place. Task 5 reconciled their status and references; Task 8 re-reconciled them after the Task 7 type-check fix. The remaining Phase 0 work is AI-workflow documentation and optional API/database documentation.
 
 Phase 0 is **not** the critical path for real use. The critical path is storage feasibility (Phase 1) and reliable persistence (Phase 2).
 
@@ -155,7 +158,7 @@ Additional source-verified sync defects (also documented in `docs/ARCHITECTURE.m
 |---|---|---|---|
 | 14 | **Database file tracked by Git** | `git ls-files` includes `backend/data/warung_cloud.db`. | Real customer data could be committed and pushed. Origin and sensitivity are unknown; do not inspect or rewrite without owner approval. |
 | 15 | **README overstates implementation** | Claims automatic sync and a SQLite local client that do not exist, and implies durable offline-first behavior. | Misleads contributors and the owner; contradicts `AGENTS.md` accuracy rules. Treat README as aspirational. |
-| 16 | **Mobile type-check fails** | `StatusBar` does not accept `backgroundColor` under the current React Native types. Re-run 2026-12-01 at `ca9e556`: mobile fails at `App.tsx:83`; backend passes. | Static verification is currently red for mobile; CI-style checks would fail. |
+| 16 | **Mobile type-check failure — resolved** | `StatusBar` rejected `backgroundColor` under React Native 0.88.1 types. Fixed in `602b31b` by removing the unsupported prop; re-run 2026-12-02 at `602b31b`: mobile and backend both pass. | Kept as a record; keep both type-checks green. This does not mean the UI was device-tested. |
 | 17 | **No tests, lint, or formatting** | No scripts or config in either `package.json`. | Regressions in financial logic are likely and undetected. Adding tooling requires a separate approved task. |
 
 ## 7. Technical debt
@@ -282,6 +285,7 @@ References:
 - [`AGENTS.md`](../AGENTS.md) — operating rules, scope, Git workflow, verification policy.
 - [`docs/PRD.md`](PRD.md) — product requirements (**Draft v0.1**); proposed and open items are not approved.
 - [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) — current/target architecture, risks, and open architecture questions.
+- [`docs/SQLITE-FEASIBILITY.md`](SQLITE-FEASIBILITY.md) — `expo-sqlite` feasibility analysis and proposed implementation plan (**planning only; nothing implemented**).
 - [`docs/adr/ADR-001-local-storage.md`](adr/ADR-001-local-storage.md) — storage decision, alternatives, risks, sync preconditions.
 - [`README.md`](../README.md) — project overview; currently partly aspirational.
 
@@ -306,7 +310,9 @@ References:
 
 **Phase 1, Step 1 — `expo-sqlite` feasibility spike on Android (with a Web investigation).**
 
-Why this one: every real-use goal depends on durable storage, and the largest unknown is whether the approved engine works in this project's actual Expo/Android/Web setup. Resolving that removes the biggest architectural unknown before implementation work begins.
+Why this one: every real-use goal depends on durable storage, and the largest unknown is whether the approved engine works in this project's actual Expo/Android/Web setup. Resolving that removes the biggest architectural unknown before implementation work begins. The source-grounded analysis and proposed plan are already recorded in [`docs/SQLITE-FEASIBILITY.md`](SQLITE-FEASIBILITY.md); the remaining step is a runtime spike.
+
+Task 7 (`602b31b`) resolved the pre-existing mobile type-check failure, so a clean `pnpm exec tsc --noEmit` is no longer a prerequisite blocker for the spike.
 
 Proposed scope:
 

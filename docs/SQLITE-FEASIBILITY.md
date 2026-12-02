@@ -10,7 +10,7 @@
 |---|---|
 | Status dokumen | **Proposed / perencanaan** — bukan keputusan arsitektur baru |
 | Tanggal | 2026-12-02 |
-| Commit verifikasi repository | `d2dd62e` (`docs: reconcile project documentation status`) |
+| Commit verifikasi repository | `602b31b` (`fix(mobile): resolve StatusBar type error`); analisis awal diverifikasi pada `d2dd62e` |
 | Branch | `main` |
 | Ruang lingkup | Aplikasi `mobile/` dan konsekuensinya untuk Web |
 | Keputusan acuan | [`ADR-001`](adr/ADR-001-local-storage.md) — **Accepted** |
@@ -276,7 +276,7 @@ interface Transaction {
 8. **Tidak ada backup/export**; SQLite saja bukan backup.
 9. **Tidak ada test framework**; verifikasi saat ini manual/type-check.
 
-### 4.8 Status type-check — **Verified from repository**
+### 4.8 Status type-check — **Verified from repository (resolved)**
 
 Di commit `d2dd62e`, `pnpm exec tsc --noEmit` di `mobile/` **gagal**:
 
@@ -286,7 +286,16 @@ App.tsx(83,42): error TS2769: No overload matches this call.
 exit=2
 ```
 
-Ini **bukan** error dari `expo-sqlite`; ini error yang sudah ada sebelumnya. Namun, error ini akan menghalangi verifikasi type-check yang bersih untuk pekerjaan SQLite. Perbaikan satu baris ini sebaiknya menjadi tugas kecil terpisah sebelum atau bersama spike, dengan persetujuan pemilik.
+Ini **bukan** error dari `expo-sqlite`; ini error yang sudah ada sebelumnya. Error ini sudah **diperbaiki pada Task 7 (`602b31b`)** dengan menghapus prop `backgroundColor` yang tidak didukung React Native 0.88.1. `barStyle="dark-content"` tetap dipertahankan, dan konfigurasi TypeScript tidak diubah.
+
+Verifikasi ulang 2026-12-02 pada `602b31b`:
+
+| Project | Hasil |
+|---|---|
+| `mobile` | **Lulus** (exit 0). |
+| `backend` | **Lulus** (exit 0). |
+
+Type-check sekarang bersih, sehingga tidak lagi menjadi penghalang untuk pekerjaan SQLite. Ini tetap verifikasi statis, bukan pengujian runtime UI di perangkat.
 
 ---
 
@@ -499,7 +508,7 @@ Berdasarkan dokumentasi resmi dan kondisi repository, tidak ada blocker teknis y
 5. `PRAGMA foreign_keys = ON` benar-benar menolak baris anak tanpa induk.
 6. `withTransactionAsync` melakukan rollback saat error.
 7. Tidak ada crash karena `expo-sqlite` atau konflik dependency.
-8. Type-check tetap berjalan (setelah error `StatusBar` yang sudah ada diperbaiki atau dikecualikan secara eksplisit).
+8. Type-check tetap lulus: `pnpm exec tsc --noEmit` di `mobile/` dan `backend/` (error `StatusBar` sudah diperbaiki di `602b31b`).
 
 ---
 
@@ -1176,7 +1185,7 @@ Belum diputuskan. Kandidat perlu persetujuan pemilik. Jangan menambahkan depende
 | R-17 | `withTransactionAsync` disela query lain | Race finansial | Sedang | Write queue/mutex; uji konkurensi | **Open** |
 | R-18 | `PRAGMA foreign_keys` lupa diaktifkan | Transaksi yatim | Sedang | Set saat open; test FK; jangan pakai exclusive txn untuk FK | **Mitigable** |
 | R-19 | pnpm hoisting/dependency conflict | Instalasi gagal | Rendah | `pnpm expo install`; review lockfile; uji start | **Low** |
-| R-20 | Type-check sudah gagal sebelum perubahan | Verifikasi baru tidak bersih | Tinggi | Perbaiki `StatusBar` di tugas kecil terpisah | **Known** |
+| R-20 | Type-check sempat gagal sebelum perubahan | Verifikasi baru tidak bersih | Tinggi | **Resolved** di `602b31b`; jaga `tsc --noEmit` tetap lulus | **Resolved** |
 
 ---
 
@@ -1203,7 +1212,7 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 | D-15 | Koreksi: edit, reversal, atau keduanya? | Reversal untuk audit; jangan edit/hapus diam-diam. | Integritas riwayat. | AQ-17 |
 | D-16 | Tooling test apa yang ditambahkan? | Tugas terpisah; jangan tambah sekarang. | Dependency dan biaya perawatan. | AGENTS §12 |
 | D-17 | Tombol sync dinonaktifkan? | Ya, sampai prasyarat ADR terpenuhi. | Keamanan data. | ADR-001 |
-| D-18 | Perbaiki error `StatusBar` sebelum spike? | Ya, tugas kecil terpisah agar type-check bersih. | Verifikasi. | §4.8 |
+| D-18 | Perbaiki error `StatusBar` sebelum spike? | **Sudah dikerjakan di `602b31b`**; mobile dan backend lulus type-check. | Verifikasi. | §4.8 |
 | D-19 | Expo Go atau development build? | Expo Go untuk spike dasar; dev build hanya jika SQLCipher/FTS. | Konfigurasi native. | Expo docs |
 | D-20 | Hosting Web dan header produksi? | Belum ada; putuskan sebelum deploy Web. | Web produksi butuh header. | Expo docs |
 
@@ -1211,7 +1220,9 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 
 ## 16. Rekomendasi Tugas Berikutnya
 
-### 16.1 Task 7 — Spike kelayakan `expo-sqlite` (Android + Web)
+### 16.1 Task berikutnya — Spike kelayakan `expo-sqlite` (Android + Web)
+
+> Catatan penomoran: dokumen ini sempat menyebut spike sebagai "Task 7". Task 7 yang sebenarnya sudah dipakai untuk memperbaiki error `StatusBar` (`602b31b`). Karena itu spike disebut sebagai "task berikutnya", bukan nomor task.
 
 **Tujuan:** membuktikan atau menyangkal kelayakan `expo-sqlite` di project ini **sebelum** menulis skema produksi.
 
@@ -1219,14 +1230,15 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 
 - Pemilik menyetujui penambahan dependency `expo-sqlite`.
 - Pemilik menyetujui pembuatan `metro.config.js` untuk Web.
-- Error type-check `StatusBar` sudah diperbaiki atau dikecualikan secara eksplisit.
+- Error type-check `StatusBar` sudah diperbaiki di `602b31b`; `pnpm exec tsc --noEmit` mobile dan backend lulus.
 - Tidak ada data nyata yang akan dimasukkan.
 
 ### 16.2 Langkah yang diusulkan
 
-1. **Perbaiki type-check (tugas kecil terpisah, jika disetujui).**
-   - Hapus/ubah prop `backgroundColor` pada `StatusBar` di `App.tsx:83`.
-   - Verifikasi `pnpm exec tsc --noEmit` lulus.
+1. **Type-check — selesai di `602b31b`.**
+   - Prop `backgroundColor` pada `StatusBar` sudah dihapus dari `App.tsx`.
+   - `pnpm exec tsc --noEmit` di `mobile/` dan `backend/` sudah lulus pada 2026-12-02.
+   - Tidak ada aksi tambahan yang diperlukan untuk prasyarat ini.
 2. **Instal dependency (dengan persetujuan).**
    - Dari `mobile/`: `pnpm expo install expo-sqlite`.
    - Perintah ini mengubah `package.json` dan `pnpm-lock.yaml`; review diff.
@@ -1271,7 +1283,7 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 - Jika Android gagal: **stop**; jangan lanjut ke skema/implementasi. Investigasi dependency/konfigurasi.
 - Jika ada keraguan data safety: **stop**; jangan masukkan data nyata.
 
-### 16.5 Yang tidak boleh dilakukan pada Task 7
+### 16.5 Yang tidak boleh dilakukan pada spike
 
 - Jangan memakai data pelanggan nyata.
 - Jangan membuat migrasi produksi.
@@ -1372,7 +1384,7 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 
 ## Lampiran B — Checklist Review untuk Pemilik
 
-Sebelum menyetujui Task 7 (spike):
+Sebelum menyetujui spike `expo-sqlite`:
 
 - [ ] Saya memahami bahwa dokumen ini **belum** mengimplementasikan apa pun.
 - [ ] Saya menyetujui penambahan dependency `expo-sqlite` untuk spike.
@@ -1384,5 +1396,5 @@ Sebelum menyetujui Task 7 (spike):
 - [ ] Saya memahami sync tetap disabled.
 - [ ] Saya memahami backup/restore harus ada sebelum data nyata.
 - [ ] Saya memahami skema di §10 masih konseptual dan belum disetujui.
-- [ ] Saya memahami error type-check `StatusBar` yang sudah ada harus diperbaiki lebih dulu.
+- [x] Error type-check `StatusBar` sudah diperbaiki di `602b31b`; mobile dan backend lulus `tsc --noEmit`.
 - [ ] Saya akan meninjau diff dan hasil verifikasi sebelum commit.
