@@ -1,24 +1,24 @@
 # Kelayakan dan Rencana Implementasi `expo-sqlite` — Warung Kasbon
 
-> Dokumen ini dimulai sebagai **perencanaan dan analisis kelayakan**. Task 9 menambahkan **spike Android yang terisolasi**.
+> Dokumen ini dimulai sebagai **perencanaan dan analisis kelayakan**. Task 9 menambahkan **spike SQLite terisolasi**; Task 10 memperbaiki bundling Web dan memverifikasi runtime Web.
 > `expo-sqlite` sudah terpasang, tetapi **aplikasi produksi belum memakai SQLite**: `LocalDatabase` lama tetap in-memory, tidak ada skema kasbon produksi, dan sync tetap **disabled/gated**.
-> Android runtime **belum dijalankan** karena environment ini tidak memiliki device/emulator. Hasil yang ada adalah verifikasi statis, bundle Android, dan uji logika SQLite.
+> Android runtime **diverifikasi manual oleh pemilik** (buka app, CRUD, self-test, data bertahan setelah reload). Web **diverifikasi dengan headless Chrome** terhadap export statis yang disajikan dengan header COOP/COEP: inisialisasi, CRUD, self-test, dan persistensi setelah reload lulus.
 > Keputusan arsitektur yang sudah disetujui tetap mengacu pada [`ADR-001`](adr/ADR-001-local-storage.md) dan tidak diubah oleh dokumen ini.
 
 ## 0. Metadata Dokumen
 
 | Field | Nilai |
 |---|---|
-| Status dokumen | **Proposed / perencanaan** + catatan hasil spike Task 9 — bukan keputusan arsitektur baru |
+| Status dokumen | **Proposed / perencanaan** + catatan hasil spike Task 9–10 — bukan keputusan arsitektur baru |
 | Tanggal | 2026-12-03 |
-| Commit verifikasi repository | `2004f92` (sebelum Task 9); hasil Task 9 diverifikasi pada working tree sebelum commit |
+| Commit verifikasi repository | `11b5236` (Task 9); hasil Task 10 diverifikasi pada working tree sebelum commit |
 | Branch | `main` |
 | Ruang lingkup | Aplikasi `mobile/` dan konsekuensinya untuk Web |
 | Keputusan acuan | [`ADR-001`](adr/ADR-001-local-storage.md) — **Accepted** |
 | Dokumen status proyek | [`docs/PROGRESS.md`](PROGRESS.md) |
 | Arsitektur saat ini/target | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) |
 | Requirement produk | [`docs/PRD.md`](PRD.md) — **Draft v0.1** |
-| Runtime test | **Android: tidak dijalankan** (tidak ada device/emulator). Uji logika SQLite dan bundle Android: lulus. |
+| Runtime test | **Android: PASS manual pemilik.** **Web: PASS di headless Chrome** (export statis + header COOP/COEP). |
 | Instalasi dependensi | `expo-sqlite@~58.0.18` (resolved `58.0.18`) |
 | Perubahan database | **Tidak ada** database aplikasi/backend yang diubah; spike memakai database terpisah saat runtime |
 | Sync | **Tetap disabled/gated** |
@@ -45,11 +45,11 @@
 
 | Platform | Status | Ringkasan |
 |---|---|---|
-| **Android** | **Feasible — spike implemented; runtime unverified** | `expo-sqlite@58.0.18` sudah terpasang. Spike terisolasi mencakup buka database, tabel, CRUD, migrasi `user_version`, dan UI uji. Type-check, bundle Android, dan uji logika SQLite lulus. Runtime dan persistensi setelah restart di perangkat **belum diuji** karena tidak ada device/emulator. |
-| **Web** | **Feasible with conditions** | Didukung resmi, tetapi membutuhkan konfigurasi Metro untuk file `.wasm`, header `Cross-Origin-Embedder-Policy`/`Cross-Origin-Opener-Policy`, dan secure context (HTTPS atau `localhost`). Persistensi Web memakai OPFS; perilakunya di project ini **belum diuji**. |
+| **Android** | **Verified (owner manual)** | `expo-sqlite@58.0.18` terpasang. Pemilik melaporkan app terbuka, database terbuka, tambah/baca/ubah/hapus dan self-test lulus, serta data bertahan setelah reload. Agent tidak memiliki device/emulator untuk mengulang pengujian. |
+| **Web** | **Verified with conditions (Chrome/localhost)** | `metro.config.js` menambahkan `.wasm` ke `assetExts` dan header COOP/COEP. Web export, inisialisasi database (v0 → v2), CRUD, self-test, dan persistensi setelah reload lulus di headless Chrome. Hosting produksi, Safari, Firefox, dan browser mobile **belum diuji**. |
 | **iOS** | **Di luar cakupan** | Dokumentasi mendukung iOS, tetapi iOS bukan target utama dan belum diverifikasi. Jangan diklaim didukung. |
 
-**Kesimpulan praktis:** fondasi Android sudah terpasang dan lolos verifikasi statis/logika, tetapi **belum terbukti runtime**. Langkah berikutnya adalah menjalankan spike pada device/emulator Android dan mencatat persistensi setelah restart. Web tetap target pendukung bersyarat dan belum diuji. Sebelum data nyata dimasukkan, backup/export dan prosedur restore harus ada dan diuji.
+**Kesimpulan praktis:** spike SQLite sudah berjalan di Android (verifikasi manual pemilik) dan Web (verifikasi headless Chrome). Ini membuktikan engine, migrasi dasar, CRUD, dan persistensi untuk spike, tetapi **bukan** kesiapan produksi. Langkah berikutnya adalah desain skema produksi dan strategi migrasi yang disetujui. Sebelum data nyata dimasukkan, backup/export dan prosedur restore harus ada dan diuji. Web produksi juga wajib menyajikan header COOP/COEP.
 
 ### 1.2 Yang harus diputuskan sebelum implementasi
 
@@ -64,17 +64,18 @@
 9. Apakah tombol sync yang ada akan dinonaktifkan secara eksplisit selama sync masih gated.
 10. Tooling test apa yang akan ditambahkan (belum ada test framework).
 
-### 1.3 Batas implementasi Task 9
+### 1.3 Batas implementasi Task 9–10
 
-Task 9 **memasang** `expo-sqlite` dan membuat spike terisolasi. Yang tetap **tidak** dilakukan:
+Task 9 **memasang** `expo-sqlite` dan membuat spike terisolasi. Task 10 **menambahkan** `metro.config.js` dan memverifikasi Web. Yang tetap **tidak** dilakukan:
 
 - Tidak mengganti `mobile/src/database/sqlite.ts`; `LocalDatabase` lama tetap in-memory.
 - Tidak memakai skema kasbon produksi; tabel `spike_notes` hanya untuk uji.
 - Tidak mengubah alur kasbon/payment, ledger, atau sync.
 - Tidak mengubah backend atau `backend/data/warung_cloud.db`.
 - Tidak mengaktifkan sync.
-- Tidak menjalankan Android runtime karena environment tidak memiliki device/emulator.
-- Tidak menguji Web atau membuat `metro.config.js`.
+- Tidak menambahkan dependency baru pada Task 10.
+- Tidak mengubah Android runtime pada Task 10; Android diverifikasi manual oleh pemilik.
+- Tidak menguji Web produksi/hosting nyata, Safari, Firefox, atau browser mobile.
 - Tidak memasukkan data pelanggan atau keuangan nyata.
 - Tidak menyatakan SQLite produksi siap.
 
@@ -155,11 +156,11 @@ Dokumen ini mengikuti aturan proyek:
 
 ### 3.3 Keterbatasan
 
-- Tidak ada perangkat Android atau browser yang dijalankan. Runtime Android/Web belum terbukti.
-- `expo-sqlite@58.0.18` sudah terpasang pada Task 9 dan diuji secara statis/logika, bukan pada runtime native.
+- Agent tidak dapat menjalankan Android runtime; hasil Android berasal dari verifikasi manual pemilik, bukan dari pengujian ulang oleh agent.
+- Web diuji di headless Chrome dengan export statis yang disajikan oleh server uji berheader COOP/COEP. Expo dev server tidak dapat dijalankan di environment ini karena batas file watcher OS (`ENOSPC`).
 - Dokumentasi resmi dapat berubah setelah tanggal akses.
 - Source `expo/expo` yang diperiksa adalah branch `sdk-58`; versi package terpasang adalah `58.0.18`.
-- Kesimpulan Web adalah analisis prasyarat, bukan jaminan bahwa Web akan berhasil tanpa spike.
+- Web produksi, Safari, Firefox, dan browser mobile belum diuji.
 
 ---
 
@@ -184,12 +185,13 @@ Dokumen ini mengikuti aturan proyek:
 ### 4.2 Konfigurasi Expo — **Verified from repository**
 
 - `mobile/app.json` memakai plugin `expo-status-bar` dan `expo-sqlite`. Plugin `expo-sqlite` ditambahkan otomatis oleh `pnpm expo install` tanpa opsi tambahan.
-- Tidak ada `app.config.js`, `app.config.ts`, `metro.config.js`, `babel.config.js`, atau `eas.json`.
+- `mobile/metro.config.js` dibuat pada Task 10: menambahkan `wasm` ke `resolver.assetExts` dan memasang header COOP/COEP pada dev middleware.
+- Tidak ada `app.config.js`, `app.config.ts`, `babel.config.js`, atau `eas.json`.
 - Android package: `com.warungkasbon.app`.
 - Tidak ada folder `android/` atau `ios/`; ini Expo managed workflow.
-- Web didukung oleh dependency (`react-dom`, `react-native-web`, `@expo/metro-runtime`), bukan oleh konfigurasi Web yang sudah diverifikasi.
+- Web didukung oleh dependency (`react-dom`, `react-native-web`, `@expo/metro-runtime`) dan konfigurasi `metro.config.js`; spike SQLite sudah diuji di Chrome/localhost.
 
-**Implikasi Web:** file `metro.config.js` harus dibuat dari nol untuk menambahkan dukungan `.wasm` dan header COEP/COOP. Ini bukan perubahan satu baris di konfigurasi yang sudah ada.
+**Implikasi Web:** dukungan `.wasm` dan header COOP/COEP sekarang ada di `mobile/metro.config.js`. Header yang sama tetap harus dikonfigurasi di hosting produksi; `metro.config.js` hanya melayani dev server.
 
 ### 4.3 `LocalDatabase` saat ini — **Verified from repository**
 
@@ -310,9 +312,9 @@ Type-check sekarang bersih, sehingga tidak lagi menjadi penghalang untuk pekerja
 
 | Area | Keputusan | Status implementasi |
 |---|---|---|
-| Storage engine | `expo-sqlite` | **Approved, belum diimplementasikan** |
-| Platform utama | Android | **Approved** |
-| Platform pendukung | Web untuk development/demo/portofolio | **Approved**, Web belum diverifikasi |
+| Storage engine | `expo-sqlite` | **Approved**; spike Android/Web terverifikasi, implementasi produksi belum |
+| Platform utama | Android | **Approved**; spike terverifikasi manual |
+| Platform pendukung | Web untuk development/demo/portofolio | **Approved**; spike Web terverifikasi di Chrome/localhost, hosting produksi belum |
 | Perilaku aplikasi | Offline-first | **Approved** |
 | API | Pertahankan API `LocalDatabase` sejauh praktis | **Approved** |
 | Query | Raw SQL, tanpa ORM | **Approved** |
@@ -416,7 +418,8 @@ Dokumentasi Expo menyatakan:
 Konfigurasi `metro.config.js` yang dicontohkan:
 
 ```js
-// Contoh dari dokumentasi Expo; belum diterapkan di repository ini.
+// Diterapkan di mobile/metro.config.js (Task 10); bentuk aktual mempertahankan
+// enhanceMiddleware bawaan jika ada.
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
@@ -469,15 +472,16 @@ Dokumentasi juga menyatakan:
 | `withExclusiveTransactionAsync` tidak didukung Web | **Verified from official documentation** |
 | SQLCipher tidak didukung Expo Go | **Verified from official documentation** |
 | Web memakai OPFS | **Verified from repository** (source `expo/expo`) |
-| Persistensi Web di project ini | **Unverified** — belum dijalankan |
+| Persistensi Web di project ini | **Verified** — headless Chrome, setelah reload |
+| Persistensi Android di project ini | **Verified manual oleh pemilik** — setelah reload |
 
 ---
 
 ## 7. Analisis Android
 
-### 7.1 Status: **Feasible — spike implemented; runtime unverified**
+### 7.1 Status: **Verified (owner manual) — spike only**
 
-Berdasarkan dokumentasi resmi, dependency yang terpasang, type-check, bundle Android, dan uji logika SQLite, tidak ada blocker teknis yang diketahui untuk pemakaian dasar `expo-sqlite` di Android. Namun runtime native dan persistensi setelah restart **belum dijalankan** di environment ini.
+Berdasarkan dokumentasi resmi, dependency yang terpasang, type-check, bundle Android, uji logika SQLite, dan verifikasi manual pemilik, pemakaian dasar `expo-sqlite` di Android berfungsi untuk spike: app terbuka, database terbuka, CRUD dan self-test lulus, serta data bertahan setelah reload. Ini bukan bukti kesiapan produksi.
 
 ### 7.2 Bukti
 
@@ -495,8 +499,9 @@ Berdasarkan dokumentasi resmi, dependency yang terpasang, type-check, bundle And
 | Kondisi/risiko | Dampak | Status |
 |---|---|---|
 | `expo-sqlite` sudah terpasang untuk spike. | Fondasi dependency tersedia; integrasi produksi belum ada. | **Current** |
-| Runtime di perangkat ini belum diuji. | Klaim "berhasil" belum boleh dibuat. | **Unverified** |
-| Persistensi setelah restart belum diuji. | Belum ada bukti data bertahan di Android. | **Unverified** |
+| Runtime Android sudah diuji manual oleh pemilik. | Alur dasar spike terbukti berjalan. | **Verified (owner manual)** |
+| Persistensi setelah reload sudah diuji pemilik. | Data spike bertahan. | **Verified (owner manual)** |
+| Agent tidak dapat mengulang pengujian Android. | Bukti runtime berasal dari laporan pemilik, bukan pengujian ulang agent. | **Unverified by agent** |
 | Expo Go vs development build. | Pemakaian dasar bisa di Expo Go; SQLCipher/FTS/custom build butuh development build. | **Verified from official documentation** |
 | Uninstall aplikasi atau clear app data menghapus database. | Data hilang permanen tanpa backup. | **Standard platform behavior; belum diuji di project ini** |
 | HP hilang/rusak. | Data hilang. | **Risk** |
@@ -516,9 +521,9 @@ Berdasarkan dokumentasi resmi, dependency yang terpasang, type-check, bundle And
 7. Tidak ada crash karena `expo-sqlite` atau konflik dependency.
 8. Type-check tetap lulus: `pnpm exec tsc --noEmit` di `mobile/` dan `backend/` (error `StatusBar` sudah diperbaiki di `602b31b`).
 
-Status per 2026-12-03: item 1 dan 8 selesai. Item 2–7 sudah diuji pada level logika SQLite, tetapi **belum** dijalankan pada Expo Go/Android. Lihat §7.5.
+Status per 2026-12-03: item 1–4, 7, dan 8 sudah diverifikasi (item 1, 2–4, dan 7 lewat pengujian manual pemilik). Item 5 (`PRAGMA foreign_keys`) dan 6 (rollback) belum diuji secara khusus oleh spike; keduanya tetap tugas verifikasi sebelum skema produksi. Lihat §7.5.
 
-### 7.5 Hasil implementasi spike Task 9 — **Verified from repository dan logic test**
+### 7.5 Hasil implementasi spike Task 9 — **Verified from repository, logic test, dan manual Android**
 
 **Dependency terpasang:** `expo-sqlite@~58.0.18` (resolved `58.0.18`), ditambah `await-lock@2.2.2` sebagai transitive dependency. `pnpm expo install expo-sqlite` juga menambahkan plugin `expo-sqlite` ke `mobile/app.json` tanpa opsi tambahan.
 
@@ -557,11 +562,13 @@ Status per 2026-12-03: item 1 dan 8 selesai. Item 2–7 sudah diuji pada level l
 | Migrasi v1 → v2, data lama tetap ada | **PASS (logic test)** | Baris v1 tetap ada; kolom `note` bernilai `null`. |
 | Migrasi ulang tidak dijalankan lagi | **PASS (logic test)** | `appliedVersions` kosong saat schema sudah v2. |
 | Insert/select/update/delete | **PASS (logic test)** | Repository dan self-test dijalankan terhadap SQLite nyata. |
-| Buka database `expo-sqlite` di Android | **NOT RUN** | Tidak ada device/emulator/`adb` di environment ini. |
-| Aplikasi start di Android | **NOT RUN** | Tidak ada runtime Android. |
-| Persistensi setelah aplikasi ditutup/dibuka | **NOT RUN** | Tidak ada runtime Android. |
+| Buka database `expo-sqlite` di Android | **PASS (owner manual)** | Pemilik melaporkan database terbuka. |
+| Aplikasi start di Android | **PASS (owner manual)** | Pemilik melaporkan app terbuka normal. |
+| CRUD dan self-test di Android | **PASS (owner manual)** | Pemilik melaporkan tambah/baca/ubah/hapus dan self-test lulus. |
+| Persistensi Android setelah reload | **PASS (owner manual)** | Pemilik melaporkan data bertahan setelah app dibuka ulang. |
+| Agent mengulang runtime Android | **NOT RUN** | Tidak ada device/emulator/`adb` di environment ini. |
 
-**Catatan penting:** hasil "logic test" memakai modul TypeScript spike yang sama, tetapi dijalankan dengan adapter `sqlite3`, **bukan** `expo-sqlite` native. Ini membuktikan SQL, urutan migrasi, transaksi, dan CRUD, tetapi **tidak** membuktikan integrasi native Android atau persistensi setelah restart. Klaim runtime Android harus menunggu pengujian di device/emulator.
+**Catatan penting:** hasil "logic test" memakai modul TypeScript spike yang sama, tetapi dijalankan dengan adapter `sqlite3`, **bukan** `expo-sqlite` native. Baris Android di atas berasal dari laporan manual pemilik, bukan dari pengujian ulang agent. `PRAGMA foreign_keys` dan rollback transaksi belum diuji khusus oleh spike.
 
 `pnpm expo install --check` tidak selesai karena request jaringan timeout. Ini bukan bukti ketidakcocokan dependency; versi yang terpasang sudah diverifikasi dari `package.json`, lockfile, dan output `expo install`.
 
@@ -569,9 +576,9 @@ Status per 2026-12-03: item 1 dan 8 selesai. Item 2–7 sudah diuji pada level l
 
 ## 8. Analisis Web
 
-### 8.1 Status: **Feasible with conditions**
+### 8.1 Status: **Verified with conditions (Chrome/localhost) — spike only**
 
-Web didukung resmi, tetapi **tidak akan bekerja** hanya dengan menambahkan dependency. Ada prasyarat konfigurasi dan lingkungan yang harus dipenuhi dan diuji.
+Web berfungsi untuk spike setelah `metro.config.js` menambahkan dukungan `.wasm` dan header COOP/COEP. Inisialisasi, CRUD, self-test, dan persistensi setelah reload lulus di headless Chrome. Hosting produksi, Safari, Firefox, dan browser mobile belum diuji.
 
 ### 8.2 Temuan resmi — **Verified from official documentation**
 
@@ -591,12 +598,13 @@ Web didukung resmi, tetapi **tidak akan bekerja** hanya dengan menambahkan depen
 
 | Temuan | Implikasi |
 |---|---|
-| Tidak ada `metro.config.js`. | Harus dibuat; bukan konfigurasi yang sudah ada. |
+| `mobile/metro.config.js` ada (Task 10). | Menambahkan `wasm` ke `assetExts` dan header COOP/COEP pada dev middleware. |
 | Tidak ada `app.config.js`/`eas.json`. | Tidak ada konfigurasi hosting/header yang sudah ada. |
 | Tidak ada `expo-router`. | Contoh `app.json` header untuk Expo Hosting + `expo-router` di dokumentasi tidak berlaku langsung. |
-| Web memakai `expo start --web`. | Dev server Metro perlu `enhanceMiddleware` untuk header. |
+| Web memakai `expo start --web`. | Dev server Metro memakai `enhanceMiddleware`; dev server tidak dapat dijalankan di environment ini karena batas file watcher OS. |
 | Tidak ada deployment/hosting configuration. | Header produksi belum direncanakan. |
-| `react-native-web` dan `react-dom` terpasang. | Web bisa dijalankan, tetapi SQLite belum tentu. |
+| `react-native-web` dan `react-dom` terpasang. | Web berjalan di Chrome untuk spike. |
+| Web export menghasilkan asset WASM 641 KB. | WASM kini dikenali Metro dan disertakan dalam build. |
 
 ### 8.4 Persistensi Web: OPFS — **Verified from repository** dan **Verified from official documentation (MDN)**
 
@@ -633,29 +641,65 @@ Angka ini adalah data kompatibilitas MDN, bukan hasil uji di project ini. Browse
 
 | Kondisi | Alasan | Status |
 |---|---|---|
-| Tambahkan `metro.config.js` dengan `assetExts.push('wasm')` | Agar file WASM dikenali Metro. | **Wajib** |
-| Tambahkan COEP `credentialless` + COOP `same-origin` di dev server | Agar `SharedArrayBuffer` tersedia. | **Wajib** |
+| Tambahkan `metro.config.js` dengan `assetExts.push('wasm')` | Agar file WASM dikenali Metro. | **Done (Task 10)** |
+| Tambahkan COEP `credentialless` + COOP `same-origin` di dev server | Agar `SharedArrayBuffer` tersedia. | **Done (middleware di-unit-check)** |
 | Tambahkan header yang sama di hosting produksi | Agar build produksi berfungsi. | **Wajib sebelum deploy** |
-| Jalankan di `localhost` atau HTTPS | OPFS hanya di secure context. | **Wajib** |
-| Pastikan `crossOriginIsolated === true` | Indikator header benar. | **Verifikasi** |
-| Pastikan `navigator.storage.getDirectory` tersedia | Indikator OPFS tersedia. | **Verifikasi** |
-| Uji persistensi setelah refresh/close browser | Belum diuji. | **Unverified** |
+| Jalankan di `localhost` atau HTTPS | OPFS hanya di secure context. | **Verified** (localhost) |
+| Pastikan `crossOriginIsolated === true` | Indikator header benar. | **PASS** |
+| Pastikan `navigator.storage.getDirectory` tersedia | Indikator OPFS tersedia. | **PASS** |
+| Uji persistensi setelah refresh | Data harus tetap ada. | **PASS** |
+| Uji persistensi setelah browser ditutup total | Perilaku browser/eviction. | **NOT RUN** |
 | Uji multi-tab | Potensi konflik/race. | **Unknown** |
-| Uji browser target | Chrome/Firefox/Safari bisa berbeda. | **Unverified** |
-| Pastikan COEP tidak memblokir asset cross-origin | `credentialless` lebih longgar, tetapi tetap perlu diuji. | **Unverified** |
+| Uji browser target | Chrome/Firefox/Safari bisa berbeda. | **Chrome PASS; Firefox/Safari unverified** |
+| Pastikan COEP tidak memblokir asset cross-origin | `credentialless` lebih longgar, tetapi tetap perlu diuji. | **PASS untuk asset same-origin di test** |
 
 ### 8.7 Web findings yang belum pasti
 
 | Temuan | Klasifikasi |
 |---|---|
-| Web akan mempertahankan data setelah refresh di project ini | **Likely but not verified** — didukung source OPFS, belum dijalankan. |
-| Web akan bekerja di Chrome desktop modern | **Likely but not verified** — syarat header/secure context harus dipenuhi. |
-| Web akan bekerja di Safari/Firefox | **Unknown** — kompatibilitas OPFS ada, tetapi kombinasi WASM/worker/header belum diuji. |
+| Web mempertahankan data setelah refresh di project ini | **Verified** — headless Chrome, reload penuh. |
+| Web bekerja di Chrome desktop modern | **Verified** — Chrome 155 headless, `localhost`. |
+| Web bekerja di Safari/Firefox | **Unknown** — kompatibilitas OPFS ada, tetapi kombinasi WASM/worker/header belum diuji. |
 | Multi-tab aman untuk write bersamaan | **Unknown** — belum ada mekanisme lock antar-tab. |
-| Data Web bertahan setelah browser ditutup total | **Likely but not verified** — OPFS persisten, tetapi perilaku browser/eviction belum diuji. |
+| Data Web bertahan setelah browser ditutup total | **NOT RUN** — OPFS persisten, tetapi belum diuji. |
 | Data Web aman dari penghapusan site data | **Tidak** — user/browser bisa menghapus. |
 | WAL didukung penuh di Web | **Unknown** — dokumentasi Expo menyarankan WAL secara umum, tetapi VFS Web belum diuji untuk WAL. |
 | COEP `credentialless` didukung semua browser target | **Unverified** — perlu uji browser. |
+
+### 8.7.1 Hasil implementasi dan verifikasi Web Task 10
+
+**Akar masalah:** `expo-sqlite@58.0.18` mengimpor `wa-sqlite.wasm` dari `web/worker.ts`, tetapi Expo Metro default tidak memasukkan `wasm` ke `resolver.assetExts`. Repository belum memiliki `metro.config.js` sebelum Task 10. Akibatnya Web bundling gagal dengan:
+
+```text
+Unable to resolve "./wa-sqlite/wa-sqlite.wasm"
+```
+
+**Perbaikan:** `mobile/metro.config.js` dibuat dengan `wasm` di `assetExts` dan middleware COOP/COEP. Tidak ada dependency baru dan tidak ada perubahan versi.
+
+**Hasil:**
+
+| Pemeriksaan | Hasil | Bukti |
+|---|---|---|
+| Web bundling | **PASS** | `pnpm expo export --platform web`: 295 modules, exit 0. |
+| Asset WASM | **PASS** | `wa-sqlite.5e61fe84….wasm` (641 KB) disertakan di export. |
+| Header isolasi | **PASS** | `crossOriginIsolated=true`, `SharedArrayBuffer` tersedia, OPFS tersedia. |
+| Inisialisasi database | **PASS** | Fresh OPFS: schema v0 → v2, migrasi v1 dan v2 diterapkan. |
+| Tambah data | **PASS** | Tombol `+ Tambah` membuat record; daftar bertambah. |
+| Update data | **PASS** | Tombol `Update` mengubah judul record. |
+| Delete data | **PASS** | Tombol `Delete` menghapus record terbaru. |
+| Self-test CRUD | **PASS** | Insert, select, update, select, delete, select semuanya lulus. |
+| Persistensi setelah reload | **PASS** | Reload penuh; record hasil update masih ada; migrasi menjadi no-op. |
+| Error runtime | **Tidak ada** | Tidak ada `Runtime.exceptionThrown` atau `Network.loadingFailed`. |
+| Android bundling | **PASS** | `pnpm expo export --platform android`: 636 modules, exit 0. |
+
+**Metode runtime:** Web export statis disajikan oleh server uji sementara dengan header `Cross-Origin-Embedder-Policy: credentialless` dan `Cross-Origin-Opener-Policy: same-origin`, lalu diuji dengan Chrome 155 headless melalui Chrome DevTools Protocol. OPFS dibersihkan lebih dulu agar migrasi diuji dari database kosong.
+
+**Keterbatasan pengujian:**
+
+- Expo dev server tidak dapat dijalankan di environment ini karena batas file watcher OS (`ENOSPC`); middleware `metro.config.js` divalidasi terpisah, sedangkan runtime diuji lewat export statis + header.
+- Hanya desktop Chrome di `localhost` yang diuji.
+- Persistensi setelah browser ditutup total, multi-tab, Safari, Firefox, dan browser mobile belum diuji.
+- Header hosting produksi belum dikonfigurasi.
 
 ### 8.8 Fallback jika Web tidak layak
 
@@ -1094,8 +1138,8 @@ Belum ada kebijakan downgrade. Rekomendasi awal:
 - Tidak ada `test`, `lint`, atau `format` script di `mobile/` atau `backend/`.
 - Tidak ada test framework terpasang.
 - Tidak ada CI configuration.
-- Verifikasi yang ada: type-check manual, review source, dan (sejak Task 9) Android bundle serta uji logika SQLite sementara di luar repository.
-- Uji logika Task 9 **bukan** test framework dan tidak menggantikan runtime Android.
+- Verifikasi yang ada: type-check manual, review source, Android/Web export, uji logika SQLite sementara, verifikasi manual Android oleh pemilik, dan uji Web headless Chrome sementara di luar repository.
+- Uji Task 9–10 **bukan** test framework dan tidak menggantikan test suite permanen.
 
 Menambahkan tooling test adalah tugas terpisah yang membutuhkan persetujuan (`AGENTS.md` §12). Dokumen ini hanya merencanakan.
 
@@ -1222,8 +1266,8 @@ Belum diputuskan. Kandidat perlu persetujuan pemilik. Jangan menambahkan depende
 
 | ID | Risiko | Dampak | Kemungkinan | Mitigasi | Status |
 |---|---|---|---|---|---|
-| R-01 | Konfigurasi Web (WASM/header) salah atau tidak ada | Web SQLite gagal total | Tinggi jika tanpa spike | Spike Web; dokumentasikan header; uji `crossOriginIsolated` | **Unverified** |
-| R-02 | OPFS tidak tersedia (non-secure context/browser lama) | Web tidak persisten | Sedang | Gunakan `localhost`/HTTPS; uji browser target; fallback diputuskan owner | **Unverified** |
+| R-01 | Konfigurasi Web (WASM/header) salah atau tidak ada | Web SQLite gagal total | Tinggi jika tanpa konfigurasi | `metro.config.js` + header; `crossOriginIsolated` terverifikasi di Chrome | **Resolved (Chrome/localhost)** |
+| R-02 | OPFS tidak tersedia (non-secure context/browser lama) | Web tidak persisten | Sedang | Gunakan `localhost`/HTTPS; uji browser target; fallback diputuskan owner | **Mitigated (localhost); browser lain unverified** |
 | R-03 | Multi-tab Web menulis bersamaan | Data konflik/race | Tidak diketahui | Batasi satu tab; pertimbangkan Web Locks; uji | **Unknown** |
 | R-04 | Migrasi gagal | Data rusak/hilang | Sedang | Transaksi; backup; uji restore; jangan auto-reset | **Mitigable** |
 | R-05 | Overpayment tidak ditangani UI | User bingung; transaksi ditolak tanpa penjelasan | Sedang | Pre-check di `PaymentScreen`; pesan jelas; test | **Open** |
@@ -1236,14 +1280,16 @@ Belum diputuskan. Kandidat perlu persetujuan pemilik. Jangan menambahkan depende
 | R-12 | Data nyata dimasukkan sebelum backup | Kehilangan data | Tinggi | Larang data nyata sampai backup/restore teruji | **P0** |
 | R-13 | `current_balance` snapshot di layar usang | Angka tidak sinkron | Sedang | Reload setelah write; jangan mengandalkan snapshot lama | **Mitigable** |
 | R-14 | Web storage eviction/quota | Data hilang | Tidak diketahui | Backup/export; uji; dokumentasikan | **Unknown** |
-| R-15 | COEP memblokir asset cross-origin | UI rusak | Sedang | Uji asset; `credentialless`; sesuaikan hosting | **Unverified** |
+| R-15 | COEP memblokir asset cross-origin | UI rusak | Sedang | Uji asset; `credentialless`; sesuaikan hosting | **PASS untuk asset same-origin; cross-origin unverified** |
 | R-16 | WAL tidak didukung VFS Web | Perilaku berbeda/gagal | Tidak diketahui | Uji di spike; fallback journal mode jika perlu | **Unknown** |
 | R-17 | `withTransactionAsync` disela query lain | Race finansial | Sedang | Write queue/mutex; uji konkurensi | **Open** |
 | R-18 | `PRAGMA foreign_keys` lupa diaktifkan | Transaksi yatim | Sedang | Set saat open; test FK; jangan pakai exclusive txn untuk FK | **Mitigable** |
 | R-19 | pnpm hoisting/dependency conflict | Instalasi gagal | Rendah | `pnpm expo install`; review lockfile; uji start | **Low** |
 | R-20 | Type-check sempat gagal sebelum perubahan | Verifikasi baru tidak bersih | Tinggi | **Resolved** di `602b31b`; jaga `tsc --noEmit` tetap lulus | **Resolved** |
-| R-21 | Spike belum dijalankan di Android | Persistensi native belum terbukti | Tinggi | Jalankan di device/emulator sebelum skema produksi | **Open** |
+| R-21 | Spike belum dijalankan di Android | Persistensi native belum terbukti | Tinggi | Sudah diverifikasi manual pemilik: CRUD + persistensi lulus | **Resolved (owner manual)** |
 | R-22 | Entry point `DEV: SQLite Spike` tertinggal | UI produksi terganggu | Rendah | Hapus setelah spike selesai | **Open** |
+| R-23 | Hosting Web tidak mengirim COOP/COEP | SQLite Web gagal di produksi | Tinggi | Konfigurasi header di hosting nyata dan uji | **Open** |
+| R-24 | Web hanya diuji di Chrome/localhost | Browser/host lain bisa gagal | Sedang | Uji Firefox/Safari/mobile dan host nyata | **Open** |
 
 ---
 
@@ -1278,18 +1324,21 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 
 ## 16. Rekomendasi Tugas Berikutnya
 
-### 16.1 Task berikutnya — Jalankan spike di Android, lalu desain skema produksi
+### 16.1 Task berikutnya — Desain skema produksi SQLite
 
-> Catatan penomoran: dokumen ini sempat menyebut spike sebagai "Task 7". Task 7 yang sebenarnya sudah dipakai untuk memperbaiki error `StatusBar` (`602b31b`). Spike implementasi kemudian dikerjakan sebagai Task 9.
+> Catatan penomoran: dokumen ini sempat menyebut spike sebagai "Task 7". Task 7 dipakai untuk memperbaiki error `StatusBar` (`602b31b`), Task 9 untuk spike implementasi, dan Task 10 untuk perbaikan Web.
 
-**Status:** spike implementasi sudah ada (§7.5). **Runtime Android dan persistensi setelah restart belum dijalankan** karena environment ini tidak memiliki device/emulator.
+**Status:** spike Android dan Web sudah berjalan (§7.5 dan §8.7.1). Android diverifikasi manual oleh pemilik; Web diverifikasi dengan headless Chrome. Tidak ada bukti yang tersisa untuk pemakaian dasar engine.
 
-**Prasyarat untuk menjalankan spike:**
+**Task berikutnya:** desain skema produksi v1 dan strategi migrasi/data safety. Ini membutuhkan persetujuan pemilik sebelum implementasi.
 
-- Device/emulator Android dengan Expo Go atau development build.
-- Tidak ada data pelanggan/keuangan nyata yang dimasukkan.
+**Prasyarat:**
+
+- Skema ledger, integer Rupiah, opening balance, dan overpayment rejection disetujui.
+- Strategi migrasi berversi dan rollback ditulis.
+- Backup/export dan restore direncanakan serta diuji sebelum data nyata.
+- Auto-seed demo data dihapus atau dijadikan opt-in.
 - Sync tetap **disabled/gated**.
-- Web tidak termasuk target runtime task ini; `metro.config.js` belum dibuat.
 
 ### 16.2 Status langkah
 
@@ -1300,10 +1349,14 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 | Buat kode spike terisolasi | **Selesai**; lihat §7.5. |
 | Uji migrasi dan CRUD pada level logika | **Selesai**; SQLite nyata via adapter. |
 | Bundle Android | **Selesai**; `expo export --platform android` lulus. |
-| Jalankan aplikasi di Android | **Belum**; tidak ada device/emulator. |
-| Write → kill → reopen → verifikasi persistensi | **Belum**; membutuhkan runtime Android. |
-| Uji Web | **Belum**; di luar target Task 9. |
-| Bersihkan entry point spike | **Belum**; tombol `DEV: SQLite Spike` masih ada sampai spike selesai. |
+| Jalankan aplikasi di Android | **Selesai (owner manual)**; app dan database terbuka. |
+| Write/read/update/delete + self-test di Android | **Selesai (owner manual)**. |
+| Persistensi Android setelah reload | **Selesai (owner manual)**. |
+| Web bundling + asset WASM | **Selesai**; Task 10. |
+| Web init/CRUD/self-test/persistensi | **Selesai**; headless Chrome. |
+| Header hosting produksi | **Belum**; `metro.config.js` hanya untuk dev server. |
+| Uji Firefox/Safari/mobile browser | **Belum**. |
+| Bersihkan entry point spike | **Belum**; tombol `DEV: SQLite Spike` masih ada sampai implementasi produksi. |
 
 ### 16.3 Acceptance criteria spike — status
 
@@ -1313,19 +1366,25 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 | Type-check mobile dan backend | **PASS** |
 | Migration/CRUD secara logika | **PASS (logic test)** |
 | Android bundle | **PASS** |
-| Aplikasi start tanpa crash di Android | **NOT RUN** |
-| Database `expo-sqlite` terbuka di Android | **NOT RUN** |
-| Write/read di Android | **NOT RUN** |
-| Data bertahan setelah restart | **NOT RUN** |
-| Web | **NOT RUN** |
+| Aplikasi start tanpa crash di Android | **PASS (owner manual)** |
+| Database `expo-sqlite` terbuka di Android | **PASS (owner manual)** |
+| Write/read/update/delete di Android | **PASS (owner manual)** |
+| Data bertahan setelah restart di Android | **PASS (owner manual)** |
+| Web bundling | **PASS** |
+| Web database initialization | **PASS** (Chrome/localhost) |
+| Web CRUD dan self-test | **PASS** (Chrome/localhost) |
+| Web persistence setelah reload | **PASS** (Chrome/localhost) |
+| Hosting Web produksi + header | **NOT RUN** |
+| Web di Firefox/Safari/mobile | **NOT RUN** |
 | Tidak ada data nyata | **PASS** — hanya catatan uji |
 | Sync tidak diaktifkan | **PASS** — tidak diubah |
 
 ### 16.4 Setelah spike
 
-- Jika runtime Android dan persistensi lulus: lanjut ke **desain skema produksi v1** sebagai task terpisah yang disetujui.
-- Jika runtime Android gagal: **stop**; investigasi dependency/konfigurasi sebelum menyentuh `LocalDatabase`.
-- Web tetap terpisah; jangan membuat storage kedua diam-diam.
+- Lanjut ke **desain skema produksi v1** sebagai task terpisah yang disetujui.
+- Jangan menganggap spike `spike_notes` sebagai skema produksi.
+- Konfigurasi header COOP/COEP di hosting Web nyata sebelum deploy.
+- Uji browser target dan multi-tab sebelum mengandalkan Web.
 - Jika ada keraguan data safety: **stop**; jangan masukkan data nyata.
 
 ### 16.5 Yang tidak boleh dilakukan pada spike
@@ -1352,7 +1411,7 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 | Platform | Android prioritas; Web sesuai keputusan owner. | Web dipaksa menjadi syarat operasional tanpa verifikasi. |
 | Testing | Rencana test disetujui; tooling ditambahkan terpisah. | Tidak ada cara memverifikasi invariant finansial. |
 
-**Status Task 9:** kriteria Android dasar **belum dijalankan** (tidak ada device/emulator). Jangan mengambil keputusan Go untuk implementasi produksi sebelum runtime dan persistensi Android terbukti.
+**Status Task 9–10:** kriteria Android dasar lulus lewat verifikasi manual pemilik, dan kriteria Web dasar lulus di headless Chrome/localhost. Ini adalah **Go untuk desain skema produksi**, bukan Go untuk memasukkan data nyata. Kriteria skema, finansial, backup, dan hosting Web produksi masih harus dipenuhi.
 
 **Aturan tegas:** sampai backup/restore teruji, aplikasi **belum aman untuk data nyata**. Sampai prasyarat ADR-001 terpenuhi, sync **tetap disabled**.
 
@@ -1433,11 +1492,11 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 
 Sebelum menyetujui spike `expo-sqlite`:
 
-- [ ] Saya memahami bahwa dokumen ini **belum** mengimplementasikan apa pun.
+- [ ] Saya memahami dokumen ini mencakup perencanaan **dan hasil spike** Task 9–10, bukan implementasi produksi.
 - [ ] Saya menyetujui penambahan dependency `expo-sqlite` untuk spike.
 - [ ] Saya menyetujui pembuatan `metro.config.js` untuk Web.
 - [ ] Saya memahami Web membutuhkan `localhost`/HTTPS dan header COOP/COEP.
-- [ ] Saya memahami Web belum terbukti dan bisa gagal.
+- [ ] Saya memahami spike Web lulus di Chrome/localhost, tetapi hosting produksi dan browser lain belum terbukti.
 - [ ] Saya memahami Android adalah target utama.
 - [ ] Saya memahami tidak boleh memakai data nyata selama spike.
 - [ ] Saya memahami sync tetap disabled.

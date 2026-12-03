@@ -86,7 +86,7 @@ Tidak ada root `package.json`, tidak ada lockfile bersama, dan tidak ada kode ya
 | Sync | Tombol manual, tidak aman | Nonaktif/tergerbang (Approved) |
 | Autentikasi backend | Tidak ada | Wajib sebelum eksposur/sync (Target) |
 | Test | Tidak ada | Diperlukan, tooling belum disetujui (Proposed) |
-| Web | Dependensi terpasang, belum diverifikasi | Harus diverifikasi sebelum diandalkan (Approved) |
+| Web | Metro + spike SQLite berjalan di Chrome/localhost | Hosting produksi dan browser lain harus diverifikasi (Approved) |
 
 > **Penting:** aplikasi belum aman untuk data keuangan nyata. Lihat §O.
 
@@ -282,9 +282,10 @@ Tipe backend tidak identik: backend tidak memiliki `sync_status`, dan `credit_li
 #### D.1.10 Platform configuration
 
 - Expo managed workflow; **tidak ada** folder native `android/` atau `ios/`.
-- `app.json`: nama `WarungKasbon`, slug `warung-kasbon`, versi 1.0.0, orientasi portrait, `userInterfaceStyle: light`, Android package `com.warungkasbon.app`, `plugins: ["expo-status-bar"]`.
-- Tidak ada `metro.config.js`, `babel.config.js`, `eas.json`, atau konfigurasi Web khusus.
-- Web didukung oleh dependensi (`react-dom`, `react-native-web`, `@expo/metro-runtime`), bukan oleh konfigurasi yang diverifikasi.
+- `app.json`: nama `WarungKasbon`, slug `warung-kasbon`, versi 1.0.0, orientasi portrait, `userInterfaceStyle: light`, Android package `com.warungkasbon.app`, `plugins: ["expo-status-bar", "expo-sqlite"]`.
+- `metro.config.js` ada: menambahkan `wasm` ke `resolver.assetExts` dan header COOP/COEP pada dev middleware untuk `expo-sqlite` Web.
+- Tidak ada `babel.config.js`, `eas.json`, atau konfigurasi hosting Web.
+- Web didukung oleh dependensi (`react-dom`, `react-native-web`, `@expo/metro-runtime`) dan telah diuji untuk spike SQLite di Chrome/localhost; hosting produksi belum dikonfigurasi.
 
 #### D.1.11 Dependency yang relevan
 
@@ -294,8 +295,9 @@ Tipe backend tidak identik: backend tidak memiliki `sync_status`, dan `credit_li
 | `react` | `19.3.0` | — |
 | `react-native` | `0.88.1` | — |
 | `react-dom` | `19.3.0` | Untuk Web. |
-| `react-native-web` | `~0.21.4` | Untuk Web; belum diverifikasi. |
+| `react-native-web` | `~0.21.4` | Untuk Web; dashboard dan spike diuji di Chrome. |
 | `@expo/metro-runtime` | `~58.0.17` | Runtime Web. |
+| `expo-sqlite` | `~58.0.18` | Hanya untuk spike; Web membutuhkan konfigurasi Metro/header. |
 | `@react-native-community/netinfo` | `^12.0.1` | **Tidak dipakai** di source. |
 | `expo-status-bar` | `~58.0.5` | Terdaftar sebagai plugin; App memakai `StatusBar` dari `react-native`. Prop `backgroundColor` tidak didukung pada React Native 0.88.1 dan sudah dihapus di `602b31b`. |
 | `typescript` (dev) | `^6.0.3` | `strict: true`. |
@@ -928,8 +930,8 @@ Dari ADR-001, seluruhnya harus terpenuhi:
 
 | Platform | Status | Bukti / catatan |
 |---|---|---|
-| Android | **Primary** (Approved) | `app.json` memiliki package `com.warungkasbon.app`; README/AGENTS menyebut Expo Go. **Tidak dijalankan/divalidasi dalam task ini.** |
-| Web | **Perlu verifikasi** | `react-dom`, `react-native-web`, `@expo/metro-runtime` terpasang; tidak ada konfigurasi Metro/Web; `expo-sqlite` Web belum diuji. |
+| Android | **Primary** (Approved) | `app.json` memiliki package `com.warungkasbon.app`; spike SQLite diverifikasi manual oleh pemilik (CRUD + persistensi). Agent tidak menjalankannya di environment ini. |
+| Web | **Spike verified (Chrome/localhost)** | `metro.config.js` menangani WASM dan COOP/COEP; `expo-sqlite` Web lulus inisialisasi, CRUD, dan persistensi setelah reload di headless Chrome. Hosting produksi, Safari, Firefox, dan mobile browser belum diuji. |
 | iOS | **Di luar cakupan** | `app.json` memiliki `ios.supportsTablet` dan script `ios`; tidak ada folder native; belum diverifikasi. |
 
 ### K.1 Build dan tooling
@@ -941,7 +943,8 @@ Dari ADR-001, seluruhnya harus terpenuhi:
 
 ### K.2 Risiko platform
 
-- Web SQLite biasanya membutuhkan konfigurasi WASM dan header cross-origin isolation; belum ada bukti konfigurasi tersebut.
+- Web SQLite membutuhkan konfigurasi WASM dan header cross-origin isolation. Konfigurasi dev sudah ada dan diuji; hosting produksi wajib mengirim header yang sama.
+- Web hanya diuji di Chrome/localhost; browser dan hosting lain belum terbukti.
 - Perbedaan perilaku filesystem/DB antara Android dan Web dapat memengaruhi persistensi.
 - iOS tidak boleh diklaim didukung.
 
@@ -1026,7 +1029,7 @@ Hasil type check pada commit referensi (dijalankan 2026-12-02 pada `602b31b`):
 | `backend` | **Lulus** (exit 0). |
 | `mobile` | **Lulus** (exit 0). |
 
-Sebelumnya mobile gagal (exit 2) di `App.tsx:83` karena `StatusBar` menerima prop `backgroundColor` yang tidak ada pada tipe React Native 0.88.1. Task 7 (`602b31b`) menghapus prop tersebut tanpa mengubah konfigurasi TypeScript. Type-check sekarang hijau, tetapi runtime UI tetap **belum diuji di perangkat**.
+Sebelumnya mobile gagal (exit 2) di `App.tsx:83` karena `StatusBar` menerima prop `backgroundColor` yang tidak ada pada tipe React Native 0.88.1. Task 7 (`602b31b`) menghapus prop tersebut tanpa mengubah konfigurasi TypeScript. Type-check sekarang hijau. Spike SQLite sudah diverifikasi manual di Android, tetapi keseluruhan UI aplikasi belum diuji menyeluruh di perangkat.
 
 Tidak ada automated test yang dijalankan karena tidak ada test yang tersedia.
 
@@ -1036,7 +1039,7 @@ Tidak ada automated test yang dijalankan karena tidak ada test yang tersedia.
 2. **Integration test** untuk repository SQLite: insert/read, transaksi, rollback, constraint.
 3. **Migration test**: database baru vs upgrade dari versi sebelumnya.
 4. **Manual verification** di Android: catat → restart → data tetap ada.
-5. **Manual verification** Web setelah konfigurasi SQLite diverifikasi.
+5. **Manual verification** Web setelah konfigurasi SQLite diverifikasi. **Spike sudah diuji di Chrome/localhost; hosting dan browser lain belum.**
 6. **Regression test** untuk bug saldo/overpayment.
 
 Penambahan tooling test memerlukan persetujuan terpisah (`AGENTS.md` §12).
@@ -1092,7 +1095,7 @@ Pertanyaan berikut **belum diputuskan**. Jangan menjawabnya dengan asumsi.
 | AQ-07 | Saldo dihitung saat dibaca atau di-cache? Index dan performa pada volume nyata? | Data | — |
 | AQ-08 | Apakah data lokal perlu enkripsi at-rest (SQLCipher atau lainnya)? | Security | PRD Q-09 |
 | AQ-09 | Format backup/export dan prosedur restore yang teruji? | Reliability | PRD Q-08 |
-| AQ-10 | Apakah `expo-sqlite` dapat berjalan di Web pada setup ini? Apa fallback-nya? | Platform | ADR-001 |
+| AQ-10 | Apakah `expo-sqlite` dapat berjalan di Web pada setup ini? Apa fallback-nya? **Resolved untuk Chrome/localhost (Task 10); hosting/browser lain masih terbuka.** | Platform | ADR-001 |
 | AQ-11 | Protokol sync: transport, cursor, acknowledgement, konflik, retry, idempotency? | Sync | ADR-001 |
 | AQ-12 | Identitas perangkat dan model multi-device (satu HP atau banyak)? | Sync | PRD Q-12 |
 | AQ-13 | Model autentikasi/otorisasi backend dan batas eksposurnya? | Security | — |

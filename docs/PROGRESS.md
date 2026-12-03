@@ -7,12 +7,12 @@
 | Field | Value |
 |---|---|
 | Last updated | 2026-12-03 |
-| Verified against commit | `2004f92` plus the Task 9 working-tree changes (verified before commit) |
+| Verified against commit | `11b5236` plus the Task 10 working-tree changes (verified before commit) |
 | Current branch | `main` |
-| Verification method | Source-code review, `git log`, `git show --stat`, `git diff --check`, `pnpm exec tsc --noEmit` in both projects, `pnpm expo export --platform android`, and a temporary SQLite logic harness |
-| Runtime testing | **Android runtime not run.** This environment has no device, emulator, `adb`, or Android SDK. Statuses below are source/logic/type-check verified, not device-verified. |
+| Verification method | Source-code review, `git log`, `git show --stat`, `git diff --check`, `pnpm exec tsc --noEmit` in both projects, Android and Web `expo export`, a temporary SQLite logic harness, and a headless-Chrome Web spike test |
+| Runtime testing | **Android runtime was not run by the agent** (no device, emulator, `adb`, or Android SDK here); the owner manually verified the Android spike. **Web runtime was verified** with headless Chrome against the static Web export served with COOP/COEP headers. |
 
-The original read-only audit report is **not stored in this repository**. Findings in this document were re-checked directly against the source at the commit above. Where a claim could not be verified, it is labelled as such. Task 5 reconciled this document with the current documentation set and repository state; Task 8 re-reconciled it after the Task 7 type-check fix; Task 9 added the isolated SQLite spike and its verification results.
+The original read-only audit report is **not stored in this repository**. Findings in this document were re-checked directly against the source at the commit above. Where a claim could not be verified, it is labelled as such. Task 5 reconciled this document with the current documentation set and repository state; Task 8 re-reconciled it after the Task 7 type-check fix; Task 9 added the isolated SQLite spike; Task 10 fixed Web WASM resolution and verified the Web spike.
 
 ## 2. Project overview
 
@@ -66,16 +66,17 @@ Warung Kasbon is a bookkeeping application for a small family warung (shop). Its
 | Balance calculations | **Partially implemented** | Balance is a mutable `current_balance` field mutated on each write, **not derived from a ledger** on the device. Backend recomputes from transactions, which discards balances that have no matching transaction (see §6). |
 | Local data storage and persistence | **Not implemented** | `mobile/src/database/sqlite.ts` is named "sqlite" but uses two in-memory `Map` objects. App data is still lost on reload, process kill, and Web refresh. A separate spike database exists but is not used by `LocalDatabase`. |
 | `expo-sqlite` dependency | **Installed for spike** | `expo-sqlite@~58.0.18` (resolved `58.0.18`) is in `mobile/package.json` and the lockfile. It is not referenced by `LocalDatabase`. |
-| SQLite Android spike | **Partially verified** | Isolated files under `mobile/src/database/spike/`; a temporary DEV entry point is in `App.tsx`. Type-check, Android bundle, migration logic, and CRUD logic pass. Runtime and persistence on Android are **not run**. |
+| SQLite Android spike | **Verified (owner manual)** | Isolated files under `mobile/src/database/spike/`; a temporary DEV entry point is in `App.tsx`. The owner reports that the app opens, the database opens, CRUD and self-test pass, and data survives an app reload. The agent did not re-run Android runtime in this environment. |
+| SQLite Web spike | **Verified (agent, headless Chrome)** | `metro.config.js` adds `wasm` assets and COOP/COEP headers. `expo export --platform web` passes. In headless Chrome, the database initialized v0 → v2, add/update/delete and self-test passed, and a record survived a full page reload. Only Chrome on `localhost` was tested. |
 | Demo / seed data | **Partially implemented (non-compliant)** | Auto-seeding works, but `init()` calls `seedInitialData()` whenever the store is empty and `App.tsx` calls `init()` on every data load. Approved direction is **opt-in only**, and no opt-in mechanism exists. |
 | Backend | **Partially implemented** | Express 4 API with health check, dashboard summary, and sync push/pull. No authentication, open CORS, money stored as `REAL`, no migration system, no atomic multi-row writes. |
 | API | **Partially implemented** | `GET /`, `GET /api/v1/dashboard/summary`, `POST /api/v1/sync/push`, `GET /api/v1/sync/pull`. No payload validation, no auth, no documented contract (no `docs/API.md`). |
 | Synchronization | **Partially implemented (unsafe, gated)** | Manual button only. Returns success even when push/pull responses are not OK; hardcoded `http://10.0.2.2:5000`; no conflict or acknowledgement rules. Must stay disabled. |
 | Security / authentication | **Not implemented** | No auth on any endpoint. `app.use(cors())` allows all origins. `app.listen(PORT)` binds to all interfaces by default. Dashboard and pull expose all customer data. |
-| Web support | **Needs verification** | `react-dom` and `react-native-web` are installed, but there is no custom Metro config and no Web SQLite setup. Never verified in this project. |
-| Testing | **Not implemented** | No `test`, `lint`, or `format` scripts in either project. No test framework installed. Task 9 used a temporary SQLite logic harness outside the repository; it is not a test suite. |
-| Documentation | **Partially implemented** | Governance and design docs exist: `AGENTS.md`, `docs/PROGRESS.md`, `docs/PRD.md` (Draft v0.1), `docs/ARCHITECTURE.md`, `docs/SQLITE-FEASIBILITY.md` (planning plus Task 9 results), and `docs/adr/ADR-001-local-storage.md`. `docs/API.md`, `docs/DATABASE.md`, and `docs/AI-WORKFLOW.md` do not exist yet. |
-| Type checking | **Implemented (passing)** | Re-run 2026-12-03 on the Task 9 working tree: backend `tsc --noEmit` **passes** and mobile `tsc --noEmit` **passes** (exit 0). Runtime UI was still not device-tested. |
+| Web support | **Partially verified** | `react-dom` and `react-native-web` are installed. `metro.config.js` now supports SQLite Web WASM and isolation headers. The dashboard and the isolated SQLite spike were exercised in desktop Chrome. Production hosting headers, Safari, Firefox, and mobile browsers remain unverified. |
+| Testing | **Not implemented** | No `test`, `lint`, or `format` scripts in either project. No test framework installed. Task 9 used a temporary SQLite logic harness, and Task 10 used a temporary headless-Chrome script; neither is a committed test suite. |
+| Documentation | **Partially implemented** | Governance and design docs exist: `AGENTS.md`, `docs/PROGRESS.md`, `docs/PRD.md` (Draft v0.1), `docs/ARCHITECTURE.md`, `docs/SQLITE-FEASIBILITY.md` (planning plus Task 9–10 results), and `docs/adr/ADR-001-local-storage.md`. `docs/API.md`, `docs/DATABASE.md`, and `docs/AI-WORKFLOW.md` do not exist yet. |
+| Type checking | **Implemented (passing)** | Re-run 2026-12-03 on the Task 10 working tree: backend `tsc --noEmit` **passes** and mobile `tsc --noEmit` **passes** (exit 0). Runtime UI was not exhaustively device-tested. |
 | Backup / export | **Not implemented** | No export, no restore, no verification. Sync is not a backup. |
 | Inventory, expenses, reporting | **Not implemented** | Future scope only. Not approved. |
 
@@ -86,10 +87,11 @@ Warung Kasbon is a bookkeeping application for a small family warung (shop). Its
 - Mobile dependencies include `@react-native-community/netinfo`, but **no source file uses it**.
 - `expo-sqlite@58.0.18` is installed for the isolated spike; `LocalDatabase` still uses in-memory `Map` objects.
 - `mobile/app.json` now lists the `expo-sqlite` config plugin (auto-added by `pnpm expo install`).
+- `mobile/metro.config.js` exists and adds `wasm` to `resolver.assetExts` plus COOP/COEP headers for SQLite Web.
 - No `android/` or `ios/` directories exist; this is an Expo managed workflow.
-- `docs/` currently contains `PROGRESS.md`, `PRD.md` (Draft v0.1), `ARCHITECTURE.md`, `SQLITE-FEASIBILITY.md` (planning plus Task 9 results), and `adr/ADR-001-local-storage.md` (Accepted). `docs/API.md`, `docs/DATABASE.md`, and `docs/AI-WORKFLOW.md` do not exist.
-- Source code was last changed by Task 9 (uncommitted at the time this document was updated): new `mobile/src/database/spike/` files, the temporary DEV entry point in `App.tsx`, and dependency/config changes.
-- This environment has **no Android device, emulator, `adb`, or Android SDK**, so the spike has not been run on Android.
+- `docs/` currently contains `PROGRESS.md`, `PRD.md` (Draft v0.1), `ARCHITECTURE.md`, `SQLITE-FEASIBILITY.md` (planning plus Task 9–10 results), and `adr/ADR-001-local-storage.md` (Accepted). `docs/API.md`, `docs/DATABASE.md`, and `docs/AI-WORKFLOW.md` do not exist.
+- Source code was last changed by Task 10 (uncommitted at the time this document was updated): `mobile/metro.config.js` and temporary spike entry points.
+- This environment has **no Android device, emulator, `adb`, or Android SDK**, so the agent could not re-run the Android spike. The owner verified it manually.
 
 ## 4. Completed milestones
 
@@ -106,7 +108,8 @@ All completion claims below were checked with `git show --stat`.
 | Task 6 | `docs/SQLITE-FEASIBILITY.md` feasibility analysis and implementation plan | `36b4e67` | `docs: add SQLite feasibility and implementation plan` | 1 file changed, 1,388 insertions |
 | Task 7 | Mobile `StatusBar` TypeScript error fix | `602b31b` | `fix(mobile): resolve StatusBar type error` | 1 file changed, 1 insertion, 1 deletion; mobile and backend type-check pass |
 | Task 8 | Documentation reconciliation after Task 7 | `2004f92` | `docs: reconcile documentation after Task 7` | 3 files changed (`docs/PROGRESS.md`, `docs/ARCHITECTURE.md`, `docs/SQLITE-FEASIBILITY.md`) |
-| Task 9 | Isolated Android SQLite implementation spike | This commit | `feat(mobile): add Android SQLite implementation spike` | `expo-sqlite@58.0.18`; spike files, temporary DEV entry point, and docs; logic/type/bundle verified, Android runtime not run |
+| Task 9 | Isolated Android SQLite implementation spike | `11b5236` | `feat(mobile): add Android SQLite implementation spike` | `expo-sqlite@58.0.18`; spike files, temporary DEV entry point, and docs; logic/type/bundle verified by agent; Android runtime later verified manually by the owner |
+| Task 10 | Fix SQLite Web bundling and verify Web runtime | This commit | `fix(mobile): support SQLite on web` | Added `metro.config.js` (WASM asset + COOP/COEP headers); Web export, initialization, CRUD, self-test, and reload persistence verified in headless Chrome; Android bundle re-checked |
 
 ### Pre-governance history (for context only)
 
@@ -116,9 +119,11 @@ The repository has earlier commits, including the initial application (`e63ca31 
 
 **Phase 1 — Storage feasibility and preparation (in progress).**
 
-Phase 0 documentation remains partially open (`docs/AI-WORKFLOW.md` and optional API/database docs), but Task 9 started Phase 1 with an isolated SQLite spike. `expo-sqlite` is installed, the spike modules exist, and static/logic checks pass. The critical remaining evidence is **Android runtime and persistence after restart**, which this environment cannot provide.
+Phase 0 documentation remains partially open (`docs/AI-WORKFLOW.md` and optional API/database docs), but Task 9 started Phase 1 with an isolated SQLite spike and Task 10 completed Web support for that spike. `expo-sqlite` is installed; Android runtime was verified manually by the owner; Web bundling, runtime, CRUD, and reload persistence were verified with headless Chrome.
 
-Phase 0 is **not** the critical path for real use. The critical path is now finishing the runtime spike (Phase 1) and then reliable persistence (Phase 2).
+Phase 1's feasibility evidence is now sufficient for the spike. The next step is an approved production schema design, not treating the spike as the production data layer. Phase 2 (reliable persistence) follows.
+
+Phase 0 is **not** the critical path for real use. The critical path is now production schema/persistence design and then reliable persistence.
 
 ## 6. Known critical issues
 
@@ -165,7 +170,7 @@ Additional source-verified sync defects (also documented in `docs/ARCHITECTURE.m
 | 15 | **README overstates implementation** | Claims automatic sync and a SQLite local client that do not exist, and implies durable offline-first behavior. | Misleads contributors and the owner; contradicts `AGENTS.md` accuracy rules. Treat README as aspirational. |
 | 16 | **Mobile type-check failure — resolved** | `StatusBar` rejected `backgroundColor` under React Native 0.88.1 types. Fixed in `602b31b` by removing the unsupported prop; re-run 2026-12-02 at `602b31b`: mobile and backend both pass. | Kept as a record; keep both type-checks green. This does not mean the UI was device-tested. |
 | 17 | **No tests, lint, or formatting** | No scripts or config in either `package.json`. | Regressions in financial logic are likely and undetected. Adding tooling requires a separate approved task. |
-| 18 | **Android SQLite spike not runtime-verified** | `expo-sqlite@58.0.18` is installed; type-check, Android bundle, and SQLite logic tests pass. No device/emulator/`adb` exists in this environment. | Native persistence after restart is still unproven; do not start production schema work as if it were settled. |
+| 18 | **SQLite spike is not production storage** | Android was verified manually by the owner; Web was verified in headless Chrome. `LocalDatabase` still uses in-memory `Map`s, and the spike table is `spike_notes` only. | Do not enter real data or assume durable storage until the production schema, migration, and backup plans are implemented and tested. |
 
 ## 7. Technical debt
 
@@ -182,6 +187,8 @@ Additional source-verified sync defects (also documented in `docs/ARCHITECTURE.m
 - **No migration infrastructure** on the backend: `CREATE TABLE IF NOT EXISTS` only, no `user_version`, no versioned migrations.
 - **Temporary SQLite spike entry point**: `DEV: SQLite Spike` in `App.tsx` and the files under `mobile/src/database/spike/` are for the spike only; remove or gate them before production.
 - **Installed but unused by the app**: `expo-sqlite` is only used by the isolated spike; `LocalDatabase` still uses in-memory maps.
+- **Web isolation headers are mandatory**: `mobile/metro.config.js` supplies COOP/COEP in development, but the production host must send the same headers. No deployment configuration exists yet.
+- **Web verification scope**: only desktop Chrome on `localhost` was tested; production hosting, Safari, Firefox, mobile browsers, and multi-tab writes are unverified.
 - **No `docs/API.md`**, so the API contract exists only in code.
 - **No error boundary** in the mobile app; unexpected render errors would blank the app.
 
@@ -204,16 +211,17 @@ Roadmap categories: **documentation/governance**, **approved architecture decisi
 
 ### Phase 1 — Storage feasibility and preparation
 
-- [ ] Verify `expo-sqlite` compatibility with the current Expo SDK and Android. **Dependency/type/bundle/logic verified; Android runtime pending.**
-- [ ] Run the isolated spike on Android and verify persistence after a full restart.
-- [ ] Investigate Web compatibility, including required configuration and headers.
-- [x] Document findings before deciding implementation details — Task 9 (see `docs/SQLITE-FEASIBILITY.md`).
+- [x] Verify `expo-sqlite` compatibility with the current Expo SDK and Android. **Owner manually verified the Android spike.**
+- [x] Run the isolated spike on Android and verify persistence after a full restart. **Owner manual result: PASS.**
+- [x] Investigate Web compatibility, including required configuration and headers — Task 10.
+- [x] Verify Web bundling, database initialization, CRUD, and reload persistence — Task 10, headless Chrome.
+- [x] Document findings before deciding implementation details — Task 9–10 (see `docs/SQLITE-FEASIBILITY.md`).
 - [ ] Define migration and data-preservation strategy for the production schema.
 - [ ] Plan removal of automatic demo-data seeding.
 - [ ] Define persistence verification and recovery tests.
 
-> Web SQLite support is **not** verified. Treat Web as unproven until tested in this project.
-> The Android spike is **not runtime-verified** yet. Do not treat the dependency, type-check, bundle, or logic test as proof that persistence works on a device.
+> Web SQLite works in the tested Chrome/localhost setup, but production hosting must serve `Cross-Origin-Embedder-Policy: credentialless` and `Cross-Origin-Opener-Policy: same-origin`. Safari, Firefox, mobile browsers, and multi-tab behavior remain unverified.
+> The spike is not the production data layer. A production schema, migration strategy, and recovery plan still require separate approval.
 
 ### Phase 2 — Reliable local data foundation
 
@@ -278,7 +286,7 @@ Approved architecture is recorded in `AGENTS.md` §5 and ADR-001. Current and ta
 |---|---|
 | Storage engine | `expo-sqlite` |
 | Primary platform | Android |
-| Supporting platform | Web (development, demos, portfolio) — unverified |
+| Supporting platform | Web (development, demos, portfolio) — spike verified in Chrome/localhost |
 | Application behavior | Offline-first |
 | Existing API | Preserve `LocalDatabase` where practical |
 | Query style | Raw SQL; no ORM |
@@ -295,7 +303,7 @@ References:
 - [`AGENTS.md`](../AGENTS.md) — operating rules, scope, Git workflow, verification policy.
 - [`docs/PRD.md`](PRD.md) — product requirements (**Draft v0.1**); proposed and open items are not approved.
 - [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) — current/target architecture, risks, and open architecture questions.
-- [`docs/SQLITE-FEASIBILITY.md`](SQLITE-FEASIBILITY.md) — `expo-sqlite` feasibility analysis, proposed implementation plan, and Task 9 isolated spike results (**app persistence still not implemented**).
+- [`docs/SQLITE-FEASIBILITY.md`](SQLITE-FEASIBILITY.md) — `expo-sqlite` feasibility analysis, implementation plan, and Task 9–10 spike results for Android and Web (**app persistence still not implemented**).
 - [`docs/adr/ADR-001-local-storage.md`](adr/ADR-001-local-storage.md) — storage decision, alternatives, risks, sync preconditions.
 - [`README.md`](../README.md) — project overview; currently partly aspirational.
 
@@ -304,7 +312,7 @@ References:
 | Type | Risk | Mitigation |
 |---|---|---|
 | Blocker | Real customer data cannot be entered safely: no persistence, no backup. | Complete Phases 2–3 and a tested backup/restore before real use. |
-| Blocker | Web SQLite is unverified and may need extra configuration or a fallback. | Run a feasibility spike and document results before relying on Web. |
+| Blocker (deployment) | Web SQLite requires COOP/COEP headers, and no production hosting configuration exists. | Configure headers on the real host and re-test before relying on Web. |
 | Blocker (feature decisions) | Product rules such as duplicate names, zero-balance customers, transaction correction, credit limit, and backup scope remain open. | Resolve PRD Q-01–Q-16 before implementing affected rules; do not guess. |
 | Risk | Demo data is mistaken for real shop data. | Remove auto-seeding; make demo data opt-in, marked, and removable. |
 | Risk | Data loss from uninstall, device loss, or cleared browser storage. | Build and test export/restore; do not treat sync as backup. |
@@ -315,34 +323,33 @@ References:
 | Risk | Adding test/tooling dependencies expands scope. | Propose tooling as a separate approved task. |
 | Risk | iOS and native builds remain unverified. | Keep iOS explicitly out of scope until approved. |
 | Risk | Documentation drifts from implementation or contradicts itself. | Keep `AGENTS.md`, `PROGRESS.md`, `PRD.md`, `ARCHITECTURE.md`, and ADRs consistent; reconcile after each task. |
-| Risk | Android SQLite spike is treated as proven without a device run. | Persistence may fail on real devices; schema decisions would be premature. | Run the spike on a physical device/emulator and record the results before production schema work. |
-| Risk | Temporary spike code or `DEV` entry point reaches production. | UI and maintenance noise. | Remove the entry point and spike files after the runtime evidence is captured. |
+| Risk | SQLite spike is mistaken for production storage. | Real data could be entered before schema, migration, and backup are ready. | Keep the spike isolated; require a separate approved production implementation. |
+| Risk | Temporary spike code or `DEV` entry point reaches production. | UI and maintenance noise. | Remove the entry point and spike files when the production implementation replaces them. |
+| Risk | Web works only on the tested Chrome/localhost setup. | Other browsers or hosts may fail. | Test Safari/Firefox/mobile browsers and the real host headers before relying on Web. |
 
 ## 11. Next recommended task
 
-**Phase 1, Step 2 — Run the isolated SQLite spike on an Android device/emulator.**
+**Phase 1, Step 3 — Design the production SQLite schema and migration plan.**
 
-Why this one: dependency installation, type-check, Android bundling, migration logic, and CRUD logic already pass. The only missing evidence is native runtime behavior and persistence after the app is fully closed and reopened. That evidence must exist before designing the production schema or touching `LocalDatabase`.
+Why this one: both Android and Web have now been proven with the isolated `spike_notes` database. The next risk is not engine support but data correctness: ledger-derived balances, integer Rupiah, opening balances, overpayment rejection, versioned migrations, and backup/restore. Those decisions must be written and approved before replacing `LocalDatabase`.
 
 Proposed scope:
 
-- Run the mobile app on a physical Android device or emulator (Expo Go or development build).
-- Open the temporary `DEV: SQLite Spike` screen.
-- Add records, confirm they appear, force-close the app, reopen, and confirm they are still there.
-- Update and delete records, then close/reopen again to confirm consistency.
-- Run the on-screen CRUD self-test and record the result.
-- Record the device/emulator, Android version, Expo Go/build version, commands used, and each result.
-- Update `docs/SQLITE-FEASIBILITY.md` (and this file) with the runtime evidence.
+- Propose production tables and relationships (customers, ledger transactions, opening balances, sync metadata if still needed).
+- Define integer-Rupiah storage, ledger-derived balance rules, and overpayment validation.
+- Define a versioned migration strategy starting from an empty database, including how WAL/foreign keys are configured.
+- Define backup/export and restore requirements before real data is allowed.
+- Plan removal of automatic demo-data seeding and opt-in demo data.
+- Define verification cases for financial invariants and restart persistence.
 
-Out of scope: production schema, `LocalDatabase` rewrite, demo-data changes, sync changes, backend changes, Web SQLite.
+Out of scope: replacing `LocalDatabase`, wiring the kasbon/payment screens, enabling sync, backend changes, and deployment.
 
 Notes and constraints:
 
-- This environment has **no Android device/emulator**, so the owner must run this step.
-- Do not point the spike at real customer or financial data.
-- If the runtime fails, record the full error and stop; do not hide it or claim success from the static checks.
-- After the runtime evidence is captured, remove the temporary `DEV` entry point or keep it behind an explicit development gate.
-- Web remains a separate, unverified follow-up.
+- This is an architecture/data design task; obtain owner approval before implementation.
+- Do not use real customer or financial data in tests or examples.
+- Keep the spike available for runtime checks until the production path replaces it.
+- Web production hosting headers remain a separate deployment task.
 
 ## 12. Progress update rules
 
