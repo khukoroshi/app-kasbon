@@ -16,6 +16,7 @@ import { localDb } from './src/database/sqlite';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { QuickDebtScreen } from './src/screens/QuickDebtScreen';
 import { PaymentScreen } from './src/screens/PaymentScreen';
+import { SqliteSpikeScreen } from './src/database/spike/SqliteSpikeScreen';
 
 export default function App() {
   const [loading, setLoading] = useState<boolean>(true);
@@ -30,6 +31,9 @@ export default function App() {
   const [activeScreen, setActiveScreen] = useState<'DASHBOARD' | 'QUICK_DEBT' | 'PAYMENT'>('DASHBOARD');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | undefined>(undefined);
   const [selectedPaymentCustomer, setSelectedPaymentCustomer] = useState<Customer | null>(null);
+
+  // Entry point sementara untuk spike SQLite. Hapus setelah spike selesai.
+  const [showSqliteSpike, setShowSqliteSpike] = useState<boolean>(false);
 
   // Modal Tambah Pelanggan Baru
   const [showAddCustomerModal, setShowAddCustomerModal] = useState<boolean>(false);
@@ -78,6 +82,15 @@ export default function App() {
     );
   }
 
+  if (showSqliteSpike) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="dark-content" />
+        <SqliteSpikeScreen onClose={() => setShowSqliteSpike(false)} />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
@@ -120,6 +133,17 @@ export default function App() {
           }}
           onCancel={() => setActiveScreen('DASHBOARD')}
         />
+      )}
+
+      {/* Entry point sementara untuk spike SQLite. Hapus setelah spike selesai. */}
+      {activeScreen === 'DASHBOARD' && (
+        <TouchableOpacity
+          style={styles.sqliteSpikeFab}
+          onPress={() => setShowSqliteSpike(true)}
+          accessibilityLabel="Buka SQLite spike"
+        >
+          <Text style={styles.sqliteSpikeFabText}>DEV: SQLite Spike</Text>
+        </TouchableOpacity>
       )}
 
       {/* Modal Tambah Pelanggan Baru */}
@@ -250,6 +274,22 @@ const styles = StyleSheet.create({
   },
   modalSaveText: {
     color: '#ffffff',
+    fontWeight: '700',
+  },
+  sqliteSpikeFab: {
+    position: 'absolute',
+    right: 16,
+    bottom: 16,
+    backgroundColor: '#0f172a',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    elevation: 4,
+    opacity: 0.92,
+  },
+  sqliteSpikeFabText: {
+    color: '#ffffff',
+    fontSize: 11,
     fontWeight: '700',
   },
 });

@@ -18,7 +18,7 @@
 - [`AGENTS.md`](../AGENTS.md) — aturan pengembangan, batasan, dan workflow agent.
 - [`docs/adr/ADR-001-local-storage.md`](adr/ADR-001-local-storage.md) — keputusan arsitektur penyimpanan yang **disetujui**.
 - [`docs/PROGRESS.md`](PROGRESS.md) — status implementasi dan roadmap.
-- [`docs/SQLITE-FEASIBILITY.md`](SQLITE-FEASIBILITY.md) — analisis kelayakan dan rencana `expo-sqlite`; **perencanaan, bukan implementasi**.
+- [`docs/SQLITE-FEASIBILITY.md`](SQLITE-FEASIBILITY.md) — analisis kelayakan, rencana, dan hasil spike `expo-sqlite`; **spike terisolasi, bukan implementasi produksi**.
 - [`docs/PRD.md`](PRD.md) — **masih berstatus Draft v0.1**; requirement di dalamnya belum final.
 - Source code `mobile/` dan `backend/` — diverifikasi langsung, bukan dari nama file.
 
@@ -78,7 +78,7 @@ Tidak ada root `package.json`, tidak ada lockfile bersama, dan tidak ada kode ya
 
 | Area | (Current) | (Target / Approved) |
 |---|---|---|
-| Penyimpanan lokal | In-memory `Map`; data hilang saat reload | `expo-sqlite` persisten (Approved, belum ada) |
+| Penyimpanan lokal | In-memory `Map`; data hilang saat reload | `expo-sqlite` persisten (Approved; spike ada, produksi belum) |
 | Saldo | Field `current_balance` yang diubah langsung | Dihitung dari ledger (Approved, belum ada) |
 | Uang | `number` di mobile; `REAL` di backend | Integer Rupiah (Approved) |
 | Demo data | Auto-seed saat kosong | Opt-in saja (Approved) |
@@ -259,9 +259,9 @@ Tipe backend tidak identik: backend tidak memiliki `sync_status`, dan `credit_li
 #### D.1.7 Penyimpanan data
 
 - Dua `Map<string, ...>` di dalam instance `LocalDatabase`.
-- **Tidak ada SQL** yang dieksekusi di `mobile/src` (tidak ada `CREATE TABLE`, `SELECT`, `INSERT`, atau `PRAGMA`).
-- `expo-sqlite` **tidak terpasang** dan tidak direferensikan.
-- Data hilang saat reload, process kill, atau refresh Web.
+- **Tidak ada SQL** yang dieksekusi oleh `LocalDatabase`.
+- `expo-sqlite@58.0.18` sudah terpasang, tetapi hanya dipakai oleh spike terisolasi di `mobile/src/database/spike/`. `LocalDatabase` tidak mereferensikannya.
+- Data aplikasi masih hilang saat reload, process kill, atau refresh Web.
 
 #### D.1.8 Demo data
 
@@ -300,7 +300,7 @@ Tipe backend tidak identik: backend tidak memiliki `sync_status`, dan `credit_li
 | `expo-status-bar` | `~58.0.5` | Terdaftar sebagai plugin; App memakai `StatusBar` dari `react-native`. Prop `backgroundColor` tidak didukung pada React Native 0.88.1 dan sudah dihapus di `602b31b`. |
 | `typescript` (dev) | `^6.0.3` | `strict: true`. |
 
-Tidak ada state management library, navigation library, UI kit, ORM, atau `expo-sqlite`.
+Tidak ada state management library, navigation library, UI kit, atau ORM. `expo-sqlite@58.0.18` terpasang, tetapi hanya untuk spike dan belum dipakai aplikasi produksi.
 
 ### D.2 Backend Application
 
@@ -427,7 +427,7 @@ Setiap tulisan dijalankan sebagai `run()` terpisah; **tidak ada transaksi databa
 
 | Area | Keputusan (Approved) | Status implementasi |
 |---|---|---|
-| Local persistence | `expo-sqlite` | Belum diimplementasikan |
+| Local persistence | `expo-sqlite` | Spike terisolasi ada; implementasi produksi belum |
 | Platform utama | Android | Arah berlaku |
 | Platform pendukung | Web untuk development/demo/portofolio | Belum diverifikasi |
 | Perilaku aplikasi | Offline-first | Belum terpenuhi (data in-memory) |
@@ -503,7 +503,7 @@ Pembagian berikut adalah **tanggung jawab konseptual**, bukan struktur folder fi
 | Application/use case | Mengatur alur: validasi awal, panggil repository, tentukan hasil. | Tersebar di handler screen. | **Proposed**: use case tipis per aksi (catat kasbon, bayar). |
 | Domain/business rules | Aturan nominal, overpayment, perhitungan saldo, tipe transaksi. | Implisit di `LocalDatabase` dan UI. | **Target**: aturan eksplisit dan dapat diuji. |
 | Data access/repository | Query SQL, mapping row → object, transaksi DB. | `LocalDatabase` dengan `Map`. | **Target**: `LocalDatabase` memakai `expo-sqlite`, raw SQL. |
-| Local database | Menyimpan data secara durable. | Tidak ada. | **Approved**: `expo-sqlite`. |
+| Local database | Menyimpan data secara durable. | Tidak ada untuk aplikasi; spike terisolasi memakai `expo-sqlite`. | **Approved**: `expo-sqlite`. |
 | Backend/API | Endpoint sync/reporting. | Express + SQLite. | **Target**: opsional, aman, bukan sumber kebenaran. |
 | Sync boundary | Pertukaran data lokal ↔ server. | `syncEngine` manual. | **Approved**: nonaktif sampai prasyarat. |
 

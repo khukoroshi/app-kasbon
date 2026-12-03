@@ -1,25 +1,26 @@
 # Kelayakan dan Rencana Implementasi `expo-sqlite` — Warung Kasbon
 
-> Dokumen ini adalah **perencanaan dan analisis kelayakan**, bukan implementasi.
-> Tidak ada dependensi yang dipasang, tidak ada kode aplikasi yang diubah, tidak ada database yang dibuat atau dimigrasikan, dan sync tetap **disabled/gated**.
+> Dokumen ini dimulai sebagai **perencanaan dan analisis kelayakan**. Task 9 menambahkan **spike Android yang terisolasi**.
+> `expo-sqlite` sudah terpasang, tetapi **aplikasi produksi belum memakai SQLite**: `LocalDatabase` lama tetap in-memory, tidak ada skema kasbon produksi, dan sync tetap **disabled/gated**.
+> Android runtime **belum dijalankan** karena environment ini tidak memiliki device/emulator. Hasil yang ada adalah verifikasi statis, bundle Android, dan uji logika SQLite.
 > Keputusan arsitektur yang sudah disetujui tetap mengacu pada [`ADR-001`](adr/ADR-001-local-storage.md) dan tidak diubah oleh dokumen ini.
 
 ## 0. Metadata Dokumen
 
 | Field | Nilai |
 |---|---|
-| Status dokumen | **Proposed / perencanaan** — bukan keputusan arsitektur baru |
-| Tanggal | 2026-12-02 |
-| Commit verifikasi repository | `602b31b` (`fix(mobile): resolve StatusBar type error`); analisis awal diverifikasi pada `d2dd62e` |
+| Status dokumen | **Proposed / perencanaan** + catatan hasil spike Task 9 — bukan keputusan arsitektur baru |
+| Tanggal | 2026-12-03 |
+| Commit verifikasi repository | `2004f92` (sebelum Task 9); hasil Task 9 diverifikasi pada working tree sebelum commit |
 | Branch | `main` |
 | Ruang lingkup | Aplikasi `mobile/` dan konsekuensinya untuk Web |
 | Keputusan acuan | [`ADR-001`](adr/ADR-001-local-storage.md) — **Accepted** |
 | Dokumen status proyek | [`docs/PROGRESS.md`](PROGRESS.md) |
 | Arsitektur saat ini/target | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) |
 | Requirement produk | [`docs/PRD.md`](PRD.md) — **Draft v0.1** |
-| Runtime test | **Tidak ada** yang dijalankan untuk dokumen ini |
-| Instalasi dependensi | **Tidak ada** |
-| Perubahan database | **Tidak ada** |
+| Runtime test | **Android: tidak dijalankan** (tidak ada device/emulator). Uji logika SQLite dan bundle Android: lulus. |
+| Instalasi dependensi | `expo-sqlite@~58.0.18` (resolved `58.0.18`) |
+| Perubahan database | **Tidak ada** database aplikasi/backend yang diubah; spike memakai database terpisah saat runtime |
 | Sync | **Tetap disabled/gated** |
 | Skema final | **Belum disetujui** — bagian skema di dokumen ini konseptual |
 
@@ -44,11 +45,11 @@
 
 | Platform | Status | Ringkasan |
 |---|---|---|
-| **Android** | **Feasible** | `expo-sqlite` didukung resmi untuk Android dan sudah termasuk di Expo Go. Untuk pemakaian dasar (buka database, tulis, baca, migrasi) tidak diperlukan konfigurasi native tambahan. Runtime di perangkat ini **belum diuji**. |
+| **Android** | **Feasible — spike implemented; runtime unverified** | `expo-sqlite@58.0.18` sudah terpasang. Spike terisolasi mencakup buka database, tabel, CRUD, migrasi `user_version`, dan UI uji. Type-check, bundle Android, dan uji logika SQLite lulus. Runtime dan persistensi setelah restart di perangkat **belum diuji** karena tidak ada device/emulator. |
 | **Web** | **Feasible with conditions** | Didukung resmi, tetapi membutuhkan konfigurasi Metro untuk file `.wasm`, header `Cross-Origin-Embedder-Policy`/`Cross-Origin-Opener-Policy`, dan secure context (HTTPS atau `localhost`). Persistensi Web memakai OPFS; perilakunya di project ini **belum diuji**. |
 | **iOS** | **Di luar cakupan** | Dokumentasi mendukung iOS, tetapi iOS bukan target utama dan belum diverifikasi. Jangan diklaim didukung. |
 
-**Kesimpulan praktis:** implementasi `expo-sqlite` layak dilanjutkan sebagai **spike terpisah yang disetujui**, dengan Android sebagai target operasional utama dan Web sebagai target pendukung bersyarat. Sebelum data nyata dimasukkan, backup/export dan prosedur restore harus ada dan diuji.
+**Kesimpulan praktis:** fondasi Android sudah terpasang dan lolos verifikasi statis/logika, tetapi **belum terbukti runtime**. Langkah berikutnya adalah menjalankan spike pada device/emulator Android dan mencatat persistensi setelah restart. Web tetap target pendukung bersyarat dan belum diuji. Sebelum data nyata dimasukkan, backup/export dan prosedur restore harus ada dan diuji.
 
 ### 1.2 Yang harus diputuskan sebelum implementasi
 
@@ -63,15 +64,19 @@
 9. Apakah tombol sync yang ada akan dinonaktifkan secara eksplisit selama sync masih gated.
 10. Tooling test apa yang akan ditambahkan (belum ada test framework).
 
-### 1.3 Yang tidak dilakukan dokumen ini
+### 1.3 Batas implementasi Task 9
 
-- Tidak memasang `expo-sqlite`.
-- Tidak membuat `metro.config.js`, `app.config.js`, atau file konfigurasi lain.
-- Tidak mengubah `mobile/src/database/sqlite.ts` atau layar mana pun.
-- Tidak membuat tabel, migrasi, atau file SQL.
-- Tidak menjalankan aplikasi di Android/Web.
-- Tidak mengubah backend, `backend/data/warung_cloud.db`, atau dokumen lain.
+Task 9 **memasang** `expo-sqlite` dan membuat spike terisolasi. Yang tetap **tidak** dilakukan:
+
+- Tidak mengganti `mobile/src/database/sqlite.ts`; `LocalDatabase` lama tetap in-memory.
+- Tidak memakai skema kasbon produksi; tabel `spike_notes` hanya untuk uji.
+- Tidak mengubah alur kasbon/payment, ledger, atau sync.
+- Tidak mengubah backend atau `backend/data/warung_cloud.db`.
 - Tidak mengaktifkan sync.
+- Tidak menjalankan Android runtime karena environment tidak memiliki device/emulator.
+- Tidak menguji Web atau membuat `metro.config.js`.
+- Tidak memasukkan data pelanggan atau keuangan nyata.
+- Tidak menyatakan SQLite produksi siap.
 
 ---
 
@@ -124,7 +129,7 @@ Dokumen ini mengikuti aturan proyek:
 
 | Sumber | Yang diverifikasi |
 |---|---|
-| `mobile/package.json` dan `mobile/pnpm-lock.yaml` | Versi Expo, React Native, React, TypeScript, `react-native-web`; tidak ada `expo-sqlite`. |
+| `mobile/package.json` dan `mobile/pnpm-lock.yaml` | Versi Expo, React Native, React, TypeScript, `react-native-web`, dan `expo-sqlite` (`~58.0.18`). |
 | `mobile/app.json` | Konfigurasi Expo, plugin, package Android. |
 | `mobile/tsconfig.json` | `strict: true`, extends `expo/tsconfig.base`. |
 | `mobile/.npmrc` dan `.npmrc` root | `node-linker=hoisted`; tidak ada workspace root. |
@@ -150,10 +155,10 @@ Dokumen ini mengikuti aturan proyek:
 
 ### 3.3 Keterbatasan
 
-- Tidak ada perangkat Android atau browser yang dijalankan untuk dokumen ini.
-- Tidak ada instalasi `expo-sqlite`, sehingga perilaku runtime di project ini belum terbukti.
+- Tidak ada perangkat Android atau browser yang dijalankan. Runtime Android/Web belum terbukti.
+- `expo-sqlite@58.0.18` sudah terpasang pada Task 9 dan diuji secara statis/logika, bukan pada runtime native.
 - Dokumentasi resmi dapat berubah setelah tanggal akses.
-- Source `expo/expo` yang diperiksa adalah branch `sdk-58`, bukan build yang terpasang di project (karena `expo-sqlite` belum terpasang).
+- Source `expo/expo` yang diperiksa adalah branch `sdk-58`; versi package terpasang adalah `58.0.18`.
 - Kesimpulan Web adalah analisis prasyarat, bukan jaminan bahwa Web akan berhasil tanpa spike.
 
 ---
@@ -171,14 +176,14 @@ Dokumen ini mengikuti aturan proyek:
 | `react-native-web` | `~0.21.4` | Untuk Web. |
 | `@expo/metro-runtime` | `~58.0.17` | Runtime Web. |
 | `@react-native-community/netinfo` | `^12.0.1` | Terpasang, tetapi **tidak dipakai** di source. |
-| `expo-sqlite` | **Tidak ada** | Belum terpasang dan belum direferensikan. |
+| `expo-sqlite` | `~58.0.18` (lockfile `58.0.18`) | Terpasang untuk spike terisolasi; **belum** dipakai oleh `LocalDatabase` produksi. |
 | Test/lint/format | **Tidak ada** | Tidak ada script atau konfigurasi. |
 
-**Implikasi:** `expo-sqlite` harus ditambahkan sebagai dependency baru pada tugas implementasi yang disetujui. Versi yang direkomendasikan dokumentasi SDK 58 adalah `~58.0.18`.
+**Implikasi:** `expo-sqlite` sudah ditambahkan dengan versi yang direkomendasikan SDK 58. Dependency baru yang ikut terpasang: `await-lock@2.2.2`. Ini belum mengubah penyimpanan aplikasi karena `LocalDatabase` masih in-memory.
 
 ### 4.2 Konfigurasi Expo — **Verified from repository**
 
-- `mobile/app.json` hanya memakai plugin `expo-status-bar`.
+- `mobile/app.json` memakai plugin `expo-status-bar` dan `expo-sqlite`. Plugin `expo-sqlite` ditambahkan otomatis oleh `pnpm expo install` tanpa opsi tambahan.
 - Tidak ada `app.config.js`, `app.config.ts`, `metro.config.js`, `babel.config.js`, atau `eas.json`.
 - Android package: `com.warungkasbon.app`.
 - Tidak ada folder `android/` atau `ios/`; ini Expo managed workflow.
@@ -470,9 +475,9 @@ Dokumentasi juga menyatakan:
 
 ## 7. Analisis Android
 
-### 7.1 Status: **Feasible**
+### 7.1 Status: **Feasible — spike implemented; runtime unverified**
 
-Berdasarkan dokumentasi resmi dan kondisi repository, tidak ada blocker teknis yang diketahui untuk memakai `expo-sqlite` di Android pada pemakaian dasar.
+Berdasarkan dokumentasi resmi, dependency yang terpasang, type-check, bundle Android, dan uji logika SQLite, tidak ada blocker teknis yang diketahui untuk pemakaian dasar `expo-sqlite` di Android. Namun runtime native dan persistensi setelah restart **belum dijalankan** di environment ini.
 
 ### 7.2 Bukti
 
@@ -489,8 +494,9 @@ Berdasarkan dokumentasi resmi dan kondisi repository, tidak ada blocker teknis y
 
 | Kondisi/risiko | Dampak | Status |
 |---|---|---|
-| `expo-sqlite` belum terpasang. | Harus ditambahkan lewat tugas yang disetujui. | **Current** |
+| `expo-sqlite` sudah terpasang untuk spike. | Fondasi dependency tersedia; integrasi produksi belum ada. | **Current** |
 | Runtime di perangkat ini belum diuji. | Klaim "berhasil" belum boleh dibuat. | **Unverified** |
+| Persistensi setelah restart belum diuji. | Belum ada bukti data bertahan di Android. | **Unverified** |
 | Expo Go vs development build. | Pemakaian dasar bisa di Expo Go; SQLCipher/FTS/custom build butuh development build. | **Verified from official documentation** |
 | Uninstall aplikasi atau clear app data menghapus database. | Data hilang permanen tanpa backup. | **Standard platform behavior; belum diuji di project ini** |
 | HP hilang/rusak. | Data hilang. | **Risk** |
@@ -509,6 +515,55 @@ Berdasarkan dokumentasi resmi dan kondisi repository, tidak ada blocker teknis y
 6. `withTransactionAsync` melakukan rollback saat error.
 7. Tidak ada crash karena `expo-sqlite` atau konflik dependency.
 8. Type-check tetap lulus: `pnpm exec tsc --noEmit` di `mobile/` dan `backend/` (error `StatusBar` sudah diperbaiki di `602b31b`).
+
+Status per 2026-12-03: item 1 dan 8 selesai. Item 2–7 sudah diuji pada level logika SQLite, tetapi **belum** dijalankan pada Expo Go/Android. Lihat §7.5.
+
+### 7.5 Hasil implementasi spike Task 9 — **Verified from repository dan logic test**
+
+**Dependency terpasang:** `expo-sqlite@~58.0.18` (resolved `58.0.18`), ditambah `await-lock@2.2.2` sebagai transitive dependency. `pnpm expo install expo-sqlite` juga menambahkan plugin `expo-sqlite` ke `mobile/app.json` tanpa opsi tambahan.
+
+**File spike yang dibuat:**
+
+| File | Peran |
+|---|---|
+| `mobile/src/database/spike/connection.ts` | Membuka satu koneksi ke database spike secara lazy dan menangani error pembukaan. |
+| `mobile/src/database/spike/migrations.ts` | Migrasi berversi dengan `PRAGMA user_version` dan transaksi. |
+| `mobile/src/database/spike/notesRepository.ts` | CRUD parameterized untuk tabel `spike_notes`. |
+| `mobile/src/database/spike/selfTest.ts` | Urutan insert → select → update → select → delete → select. |
+| `mobile/src/database/spike/SqliteSpikeScreen.tsx` | UI uji: status koneksi, versi schema, daftar record, tombol tambah/update/delete, dan self-test. |
+| `mobile/src/database/spike/errors.ts` | Format error yang aman untuk ditampilkan. |
+
+**Entry point sementara:** tombol `DEV: SQLite Spike` di `mobile/App.tsx`, hanya tampil di dashboard. Ini bukan navigasi permanen dan mudah dihapus.
+
+**Database dan tabel:**
+
+- Nama database: `warung_kasbon_sqlite_spike.db` — terpisah dari database backend `warung_cloud.db`.
+- Tabel: `spike_notes`, **bukan** `sqlite_spike_notes`. SQLite mencadangkan prefix `sqlite_` untuk internal, sehingga nama yang disarankan di task tidak valid. Ini ditemukan saat uji SQL dan sudah diperbaiki.
+- v1: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `title TEXT NOT NULL`, `created_at TEXT NOT NULL`.
+- v2: menambahkan `note TEXT` (opsional).
+- Nilai input memakai parameter binding (`?`), bukan interpolasi string. Satu-satunya interpolasi adalah `PRAGMA user_version = <konstanta internal>` karena PRAGMA tidak mendukung parameter binding.
+
+**API `expo-sqlite` yang dipakai:** `openDatabaseAsync`, `execAsync`, `runAsync`, `getAllAsync`, `getFirstAsync`, dan `withTransactionAsync`. Migrasi memakai `PRAGMA user_version` dan `PRAGMA table_info`.
+
+**Hasil verifikasi:**
+
+| Pemeriksaan | Hasil | Bukti |
+|---|---|---|
+| Instalasi dependency | **PASS** | `expo-sqlite 58.0.18`; lockfile menyimpan `~58.0.18`. |
+| Type-check mobile | **PASS** | `pnpm exec tsc --noEmit`, exit 0. |
+| Type-check backend | **PASS** | `pnpm exec tsc --noEmit`, exit 0. |
+| Bundle Android | **PASS** | `pnpm expo export --platform android`, 636 modules, exit 0. |
+| Migrasi v0 → v1 → v2 | **PASS (logic test)** | Modul migrasi dijalankan terhadap SQLite nyata lewat adapter sementara. |
+| Migrasi v1 → v2, data lama tetap ada | **PASS (logic test)** | Baris v1 tetap ada; kolom `note` bernilai `null`. |
+| Migrasi ulang tidak dijalankan lagi | **PASS (logic test)** | `appliedVersions` kosong saat schema sudah v2. |
+| Insert/select/update/delete | **PASS (logic test)** | Repository dan self-test dijalankan terhadap SQLite nyata. |
+| Buka database `expo-sqlite` di Android | **NOT RUN** | Tidak ada device/emulator/`adb` di environment ini. |
+| Aplikasi start di Android | **NOT RUN** | Tidak ada runtime Android. |
+| Persistensi setelah aplikasi ditutup/dibuka | **NOT RUN** | Tidak ada runtime Android. |
+
+**Catatan penting:** hasil "logic test" memakai modul TypeScript spike yang sama, tetapi dijalankan dengan adapter `sqlite3`, **bukan** `expo-sqlite` native. Ini membuktikan SQL, urutan migrasi, transaksi, dan CRUD, tetapi **tidak** membuktikan integrasi native Android atau persistensi setelah restart. Klaim runtime Android harus menunggu pengujian di device/emulator.
+
+`pnpm expo install --check` tidak selesai karena request jaringan timeout. Ini bukan bukti ketidakcocokan dependency; versi yang terpasang sudah diverifikasi dari `package.json`, lockfile, dan output `expo install`.
 
 ---
 
@@ -916,7 +971,7 @@ Catatan:
 | Aspek | Isi |
 |---|---|
 | Tujuan | Mencatat kondisi awal. |
-| Kondisi | In-memory; tidak ada `expo-sqlite`; tidak ada persistensi. |
+| Kondisi | In-memory; belum ada persistensi aplikasi. |
 | Perubahan kode | Tidak ada. |
 | Data | Tidak ada data durable. |
 | Exit criteria | Dokumen ini disetujui sebagai dasar spike. |
@@ -1039,7 +1094,8 @@ Belum ada kebijakan downgrade. Rekomendasi awal:
 - Tidak ada `test`, `lint`, atau `format` script di `mobile/` atau `backend/`.
 - Tidak ada test framework terpasang.
 - Tidak ada CI configuration.
-- Verifikasi yang ada: type-check manual dan review source.
+- Verifikasi yang ada: type-check manual, review source, dan (sejak Task 9) Android bundle serta uji logika SQLite sementara di luar repository.
+- Uji logika Task 9 **bukan** test framework dan tidak menggantikan runtime Android.
 
 Menambahkan tooling test adalah tugas terpisah yang membutuhkan persetujuan (`AGENTS.md` §12). Dokumen ini hanya merencanakan.
 
@@ -1186,6 +1242,8 @@ Belum diputuskan. Kandidat perlu persetujuan pemilik. Jangan menambahkan depende
 | R-18 | `PRAGMA foreign_keys` lupa diaktifkan | Transaksi yatim | Sedang | Set saat open; test FK; jangan pakai exclusive txn untuk FK | **Mitigable** |
 | R-19 | pnpm hoisting/dependency conflict | Instalasi gagal | Rendah | `pnpm expo install`; review lockfile; uji start | **Low** |
 | R-20 | Type-check sempat gagal sebelum perubahan | Verifikasi baru tidak bersih | Tinggi | **Resolved** di `602b31b`; jaga `tsc --noEmit` tetap lulus | **Resolved** |
+| R-21 | Spike belum dijalankan di Android | Persistensi native belum terbukti | Tinggi | Jalankan di device/emulator sebelum skema produksi | **Open** |
+| R-22 | Entry point `DEV: SQLite Spike` tertinggal | UI produksi terganggu | Rendah | Hapus setelah spike selesai | **Open** |
 
 ---
 
@@ -1220,67 +1278,54 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 
 ## 16. Rekomendasi Tugas Berikutnya
 
-### 16.1 Task berikutnya — Spike kelayakan `expo-sqlite` (Android + Web)
+### 16.1 Task berikutnya — Jalankan spike di Android, lalu desain skema produksi
 
-> Catatan penomoran: dokumen ini sempat menyebut spike sebagai "Task 7". Task 7 yang sebenarnya sudah dipakai untuk memperbaiki error `StatusBar` (`602b31b`). Karena itu spike disebut sebagai "task berikutnya", bukan nomor task.
+> Catatan penomoran: dokumen ini sempat menyebut spike sebagai "Task 7". Task 7 yang sebenarnya sudah dipakai untuk memperbaiki error `StatusBar` (`602b31b`). Spike implementasi kemudian dikerjakan sebagai Task 9.
 
-**Tujuan:** membuktikan atau menyangkal kelayakan `expo-sqlite` di project ini **sebelum** menulis skema produksi.
+**Status:** spike implementasi sudah ada (§7.5). **Runtime Android dan persistensi setelah restart belum dijalankan** karena environment ini tidak memiliki device/emulator.
 
-**Prasyarat:**
+**Prasyarat untuk menjalankan spike:**
 
-- Pemilik menyetujui penambahan dependency `expo-sqlite`.
-- Pemilik menyetujui pembuatan `metro.config.js` untuk Web.
-- Error type-check `StatusBar` sudah diperbaiki di `602b31b`; `pnpm exec tsc --noEmit` mobile dan backend lulus.
-- Tidak ada data nyata yang akan dimasukkan.
+- Device/emulator Android dengan Expo Go atau development build.
+- Tidak ada data pelanggan/keuangan nyata yang dimasukkan.
+- Sync tetap **disabled/gated**.
+- Web tidak termasuk target runtime task ini; `metro.config.js` belum dibuat.
 
-### 16.2 Langkah yang diusulkan
+### 16.2 Status langkah
 
-1. **Type-check — selesai di `602b31b`.**
-   - Prop `backgroundColor` pada `StatusBar` sudah dihapus dari `App.tsx`.
-   - `pnpm exec tsc --noEmit` di `mobile/` dan `backend/` sudah lulus pada 2026-12-02.
-   - Tidak ada aksi tambahan yang diperlukan untuk prasyarat ini.
-2. **Instal dependency (dengan persetujuan).**
-   - Dari `mobile/`: `pnpm expo install expo-sqlite`.
-   - Perintah ini mengubah `package.json` dan `pnpm-lock.yaml`; review diff.
-3. **Buat kode spike sementara.**
-   - Buka database uji, buat tabel uji, insert, read.
-   - Tampilkan hasil di layar dev atau log.
-   - Jangan memakai skema produksi.
-4. **Android.**
-   - Jalankan `pnpm android` (butuh Expo Go/device/emulator).
-   - Write → kill app → reopen → verifikasi data.
-   - Uji `PRAGMA foreign_keys` dan rollback.
-5. **Web.**
-   - Buat `metro.config.js` dengan `assetExts.push('wasm')` dan header COEP/COOP.
-   - Jalankan `pnpm web`.
-   - Verifikasi `crossOriginIsolated`, OPFS, write → refresh → data.
-   - Catat browser/versi dan batasan.
-6. **Catat hasil.**
-   - Update dokumen ini atau buat catatan spike terpisah (dengan persetujuan).
-   - Jangan mengklaim Web berhasil jika belum diuji.
-7. **Bersihkan kode spike.**
-   - Hapus kode uji dari jalur produksi, atau letakkan di balik dev flag yang jelas.
-   - Jangan merge kode spike sebagai fitur.
+| Langkah | Status |
+|---|---|
+| Perbaiki type-check `StatusBar` | **Selesai** di `602b31b`; mobile dan backend lulus. |
+| Instal `expo-sqlite` | **Selesai**; `58.0.18`. |
+| Buat kode spike terisolasi | **Selesai**; lihat §7.5. |
+| Uji migrasi dan CRUD pada level logika | **Selesai**; SQLite nyata via adapter. |
+| Bundle Android | **Selesai**; `expo export --platform android` lulus. |
+| Jalankan aplikasi di Android | **Belum**; tidak ada device/emulator. |
+| Write → kill → reopen → verifikasi persistensi | **Belum**; membutuhkan runtime Android. |
+| Uji Web | **Belum**; di luar target Task 9. |
+| Bersihkan entry point spike | **Belum**; tombol `DEV: SQLite Spike` masih ada sampai spike selesai. |
 
-### 16.3 Acceptance criteria spike
+### 16.3 Acceptance criteria spike — status
 
-| Kriteria | Android | Web |
-|---|---|---|
-| Dependency terpasang dengan versi SDK 58 | Ya | Ya |
-| Aplikasi start tanpa crash | Ya | Ya |
-| Database terbuka | Ya | Ya |
-| Write/read berhasil | Ya | Ya |
-| Data bertahan setelah restart/refresh | Ya | Ya (jika kondisi terpenuhi) |
-| Foreign key/rollback diuji | Ya | Ya (dengan `withTransactionAsync`) |
-| Batasan platform terdokumentasi | Ya | Ya |
-| Tidak ada data nyata | Ya | Ya |
-| Sync tidak diaktifkan | Ya | Ya |
+| Kriteria | Status |
+|---|---|
+| Dependency terpasang dengan versi SDK 58 | **PASS** |
+| Type-check mobile dan backend | **PASS** |
+| Migration/CRUD secara logika | **PASS (logic test)** |
+| Android bundle | **PASS** |
+| Aplikasi start tanpa crash di Android | **NOT RUN** |
+| Database `expo-sqlite` terbuka di Android | **NOT RUN** |
+| Write/read di Android | **NOT RUN** |
+| Data bertahan setelah restart | **NOT RUN** |
+| Web | **NOT RUN** |
+| Tidak ada data nyata | **PASS** — hanya catatan uji |
+| Sync tidak diaktifkan | **PASS** — tidak diubah |
 
 ### 16.4 Setelah spike
 
-- Jika Android lulus dan Web lulus: lanjut ke **Tahap 2 — skema v1** setelah skema disetujui.
-- Jika Android lulus tetapi Web gagal: pemilik memutuskan apakah Web demo-only/ditunda; **jangan** membuat storage kedua diam-diam.
-- Jika Android gagal: **stop**; jangan lanjut ke skema/implementasi. Investigasi dependency/konfigurasi.
+- Jika runtime Android dan persistensi lulus: lanjut ke **desain skema produksi v1** sebagai task terpisah yang disetujui.
+- Jika runtime Android gagal: **stop**; investigasi dependency/konfigurasi sebelum menyentuh `LocalDatabase`.
+- Web tetap terpisah; jangan membuat storage kedua diam-diam.
 - Jika ada keraguan data safety: **stop**; jangan masukkan data nyata.
 
 ### 16.5 Yang tidak boleh dilakukan pada spike
@@ -1306,6 +1351,8 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 | Sync | Tetap disabled/gated. | Ada upaya mengaktifkan sync sebelum prasyarat. |
 | Platform | Android prioritas; Web sesuai keputusan owner. | Web dipaksa menjadi syarat operasional tanpa verifikasi. |
 | Testing | Rencana test disetujui; tooling ditambahkan terpisah. | Tidak ada cara memverifikasi invariant finansial. |
+
+**Status Task 9:** kriteria Android dasar **belum dijalankan** (tidak ada device/emulator). Jangan mengambil keputusan Go untuk implementasi produksi sebelum runtime dan persistensi Android terbukti.
 
 **Aturan tegas:** sampai backup/restore teruji, aplikasi **belum aman untuk data nyata**. Sampai prasyarat ADR-001 terpenuhi, sync **tetap disabled**.
 
@@ -1343,7 +1390,7 @@ Pertanyaan berikut membutuhkan keputusan **pemilik proyek**. Jangan menjawab den
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) | Arsitektur current/target dan AQ-01–AQ-18. |
 | [`docs/PROGRESS.md`](PROGRESS.md) | Status proyek dan roadmap. |
 | [`docs/PRD.md`](PRD.md) | Requirement Draft v0.1 dan Q-07–Q-11. |
-| [`mobile/package.json`](../mobile/package.json) | Versi dependency; tidak ada `expo-sqlite`. |
+| [`mobile/package.json`](../mobile/package.json) | Versi dependency, termasuk `expo-sqlite ~58.0.18`. |
 | [`mobile/app.json`](../mobile/app.json) | Konfigurasi Expo. |
 | [`mobile/tsconfig.json`](../mobile/tsconfig.json) | TypeScript strict. |
 | [`mobile/src/database/sqlite.ts`](../mobile/src/database/sqlite.ts) | `LocalDatabase` in-memory. |

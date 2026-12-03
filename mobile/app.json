@@ -14,6 +14,9 @@
       },
       "package": "com.warungkasbon.app"
     },
-    "plugins": ["expo-status-bar"]
+    "plugins": [
+      "expo-status-bar",
+      "expo-sqlite"
+    ]
   }
 }
